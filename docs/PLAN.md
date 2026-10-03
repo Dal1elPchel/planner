@@ -55,9 +55,9 @@
 
 ### Этап 0. Фундамент (до 11 октября)
 
-- [ ] **T0.1** Реструктуризация репозитория: переименовать `API/Bot` в `api/bot` (lowercase), создать `core/`, `tests/`, `docs/`; удалить прототипную БД; добавить `.env.example`, обновить `.gitignore`; зафиксировать `requirements.txt`. Бот после этого запускается как раньше (эхо).
-- [ ] **T0.2** `docker-compose.yml` (postgres 16, redis 7) и `core/config.py` на pydantic-settings. Проверить имя переменной токена: в прототипе читалась `BOT__TOKEN`.
-- [ ] **T0.3** `core/db.py` (async engine/session), положить утверждённый `models.py`, настроить Alembic (async), первая миграция, ручное ревью.
+- [x] **T0.1** Реструктуризация репозитория: переименовать `API/Bot` в `api/bot` (lowercase), создать `core/`, `tests/`, `docs/`; удалить прототипную БД; добавить `.env.example`, обновить `.gitignore`; зафиксировать `requirements.txt`. Бот после этого запускается как раньше (эхо).
+- [x] **T0.2** `docker-compose.yml` (postgres 16, redis 7) и `core/config.py` на pydantic-settings. Проверить имя переменной токена: в прототипе читалась `BOT__TOKEN`.
+- [x] **T0.3** `core/db.py` (async engine/session), положить утверждённый `models.py`, настроить Alembic (async), первая миграция, ручное ревью.
 - [ ] **T0.4** Тестовая инфраструктура: pytest, отдельная БД, фикстуры сессии с откатом.
 
 ### Этап 1. Пользователи, авторизация, каркас бота (12–18 октября)

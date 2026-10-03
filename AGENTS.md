@@ -189,11 +189,14 @@ Router (FastAPI) -> Schemas (Pydantic) -> Facade -> Repository -> PostgreSQL
 (Агент: заполни и поддерживай актуальность по мере появления инфраструктуры.)
 
 ```
+python -m venv .venv                     # создать окружение (из корня)
+.venv/Scripts/Activate.ps1               # активировать (Windows PowerShell)
+pip install -r backend/requirements.txt -r backend/requirements-dev.txt
 docker compose up -d postgres redis      # инфраструктура
 cd backend
 alembic upgrade head                     # применить миграции
+alembic downgrade base                   # удалить схему
+alembic check                            # проверить расхождения моделей и БД
 python -m bot.main                       # бот
-uvicorn api.main:app --reload            # API
-pytest                                   # тесты
 ruff check . && ruff format .            # линтер и форматирование
 ```
