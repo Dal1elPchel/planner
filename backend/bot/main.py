@@ -5,8 +5,8 @@ from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums.parse_mode import ParseMode
 
-from bot.handlers import router
-from core.config import get_settings
+from backend.bot.handlers import router
+from backend.core.config import get_settings
 
 
 async def main():

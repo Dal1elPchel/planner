@@ -6,8 +6,8 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from core.config import get_settings
-from core.models import Base
+from backend.core.config import get_settings
+from backend.core.models import Base
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

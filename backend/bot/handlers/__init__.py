@@ -1,1 +1,1 @@
-from bot.handlers.start_handler import router as router
+from backend.bot.handlers.start_handler import router as router
