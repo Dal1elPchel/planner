@@ -1,1 +1,1 @@
-from .start_handler import router
+from bot.handlers.start_handler import router

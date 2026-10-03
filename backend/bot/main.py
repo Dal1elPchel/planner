@@ -1,10 +1,10 @@
 import asyncio
-from config import BOT_TOKEN
+from bot.config import BOT_TOKEN
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums.parse_mode import ParseMode
 import logging
-from handlers import router
+from bot.handlers import router
 
 async def main():
     logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', level=logging.INFO)
