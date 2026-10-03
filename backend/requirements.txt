@@ -1,6 +1,2 @@
-aiogram
-fastapi
-uvicorn
-python-dotenv
-aiosqlite
-httpx
+aiogram==3.30.0
+python-dotenv==1.2.2
