@@ -96,8 +96,8 @@ Router (FastAPI) -> Schemas (Pydantic) -> Facade -> Repository -> PostgreSQL
 
 ## 5. База данных
 
-- Только PostgreSQL через SQLAlchemy async. SQLite и `aiosqlite` в проекте не используются
-  (в репозитории остались от прототипа: удалить вместе с `planner.db`).
+- Только PostgreSQL через SQLAlchemy async. Локальное хранилище прототипа в проекте не используется
+  (остатки прототипа удалить).
 - Схема меняется только через Alembic: `alembic revision --autogenerate -m "..."`, затем **вручную
   перечитай сгенерированный файл**: autogenerate пропускает часть ограничений и переименований.
   Не редактируй применённые миграции, создавай новую.
