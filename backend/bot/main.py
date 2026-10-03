@@ -5,8 +5,8 @@ from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums.parse_mode import ParseMode
 
-from bot.config import BOT_TOKEN
 from bot.handlers import router
+from core.config import get_settings
 
 
 async def main():
@@ -14,7 +14,10 @@ async def main():
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", level=logging.INFO
     )
     dp = Dispatcher()
-    bot = Bot(token=BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+    bot = Bot(
+        token=get_settings().bot_token.get_secret_value(),
+        default=DefaultBotProperties(parse_mode=ParseMode.HTML),
+    )
 
     await bot.delete_webhook(drop_pending_updates=True)
     dp.include_router(router)
