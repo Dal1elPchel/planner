@@ -57,8 +57,10 @@ planner/
 
 Имена папок и модулей: **строго lowercase** (`bot`, `api`, `core`). Деплой идёт на Linux,
 где `Bot` и `bot` это разные имена.
-Запуск из каталога `backend/`: `python -m bot.main`, `uvicorn api.main:app`. Импорты абсолютные
-(`from core.facades.tasks import TasksFacade`), без `sys.path`-хаков.
+Все команды запускаются из корня репозитория. Импорты внутри проекта абсолютные и начинаются
+с `backend.` (например, `from backend.core.facades.tasks import TasksFacade`); относительные импорты
+и импорты без этого префикса запрещены. Бот: `python -m backend.bot.main`; миграции:
+`alembic -c backend/alembic.ini upgrade head`. Не добавляй `sys.path`-хаки.
 
 ## 4. Архитектура и правила слоёв
 
@@ -98,6 +100,8 @@ Router (FastAPI) -> Schemas (Pydantic) -> Facade -> Repository -> PostgreSQL
 
 - Только PostgreSQL через SQLAlchemy async. Локальное хранилище прототипа в проекте не используется
   (остатки прототипа удалить).
+- `updated_at` обновляется автоматически только при ORM-flush. В Core-запросах UPDATE указывай
+  `updated_at=func.now()` явно.
 - Схема меняется только через Alembic: `alembic revision --autogenerate -m "..."`, затем **вручную
   перечитай сгенерированный файл**: autogenerate пропускает часть ограничений и переименований.
   Не редактируй применённые миграции, создавай новую.
@@ -192,11 +196,11 @@ Router (FastAPI) -> Schemas (Pydantic) -> Facade -> Repository -> PostgreSQL
 python -m venv .venv                     # создать окружение (из корня)
 .venv/Scripts/Activate.ps1               # активировать (Windows PowerShell)
 pip install -r backend/requirements.txt -r backend/requirements-dev.txt
-docker compose up -d postgres redis      # инфраструктура
-cd backend
-alembic upgrade head                     # применить миграции
-alembic downgrade base                   # удалить схему
-alembic check                            # проверить расхождения моделей и БД
-python -m bot.main                       # бот
-ruff check . && ruff format .            # линтер и форматирование
+docker compose up -d postgres redis           # инфраструктура
+alembic -c backend/alembic.ini upgrade head    # применить миграции
+alembic -c backend/alembic.ini downgrade base  # удалить схему
+alembic -c backend/alembic.ini check           # проверить расхождения моделей и БД
+python -m backend.bot.main                    # бот
+pytest                                         # тесты
+ruff check . && ruff format .                 # линтер и форматирование
 ```

@@ -58,11 +58,11 @@
 - [x] **T0.1** Реструктуризация репозитория: переименовать `API/Bot` в `api/bot` (lowercase), создать `core/`, `tests/`, `docs/`; удалить прототипную БД; добавить `.env.example`, обновить `.gitignore`; зафиксировать `requirements.txt`. Бот после этого запускается как раньше (эхо).
 - [x] **T0.2** `docker-compose.yml` (postgres 16, redis 7) и `core/config.py` на pydantic-settings. Токен бота читается из `BOT_TOKEN`.
 - [x] **T0.3** `core/db.py` (async engine/session), положить утверждённый `models.py`, настроить Alembic (async), первая миграция, ручное ревью.
-- [ ] **T0.4** Тестовая инфраструктура: pytest, отдельная БД, фикстуры сессии с откатом.
+- [x] **T0.4** Тестовая инфраструктура: pytest, отдельная БД, фикстуры сессии с откатом.
 
 ### Этап 1. Пользователи, авторизация, каркас бота (12–18 октября)
 
-- [ ] **T1.1** `UsersRepository` + `UsersFacade.upsert_from_telegram` (+ тесты).
+- [x] **T1.1** `UsersRepository` + `UsersFacade.upsert_from_telegram` (+ тесты).
 - [ ] **T1.2** `api/`: приложение, валидация `initData` (HMAC, `auth_date`), JWT, `POST /auth/telegram`, `GET/PATCH /me`, обработчики ошибок (+ тесты на подделку подписи и просроченный токен). **Код читает владелец лично.**
 - [ ] **T1.3** Бот: `/start` с регистрацией через `UsersFacade`, кнопка WebApp, фильтр приватных чатов, catch-all роутер, error-middleware, throttling, обработка `TelegramForbiddenError`.
 
