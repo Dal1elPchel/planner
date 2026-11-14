@@ -63,7 +63,7 @@
 ### Этап 1. Пользователи, авторизация, каркас бота (12–18 октября)
 
 - [x] **T1.1** `UsersRepository` + `UsersFacade.upsert_from_telegram` (+ тесты).
-- [x] **T1.2** `api/`: приложение, валидация `initData` (HMAC, `auth_date`), JWT, `POST /auth/telegram`, `GET/PATCH /me`, обработчики ошибок (+ тесты на подделку подписи и просроченный токен). **Код читает владелец лично.**
+- [ ] **T1.2** `api/`: приложение, валидация `initData` (HMAC, `auth_date`), JWT, `POST /auth/telegram`, `GET/PATCH /me`, обработчики ошибок (+ тесты на подделку подписи и просроченный токен). **Код читает владелец лично.**
 - [x] **T1.3** Бот: `/start` с регистрацией через `UsersFacade`, кнопка WebApp, фильтр приватных чатов, catch-all роутер, error-middleware, throttling, обработка `TelegramForbiddenError`.
 
 ### Этап 2. Задачи + деплой (19–25 октября)
