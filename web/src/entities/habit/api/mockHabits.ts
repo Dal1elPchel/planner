@@ -15,8 +15,15 @@ export const habitApi = {
   async list(): Promise<Habit[]> {
     return structuredClone(habits.filter((habit) => !habit.archived))
   },
-  async save(draft: HabitDraft): Promise<void> {
+  async save(draft: HabitDraft, id?: number): Promise<void> {
+    if (id) {
+      habits = habits.map((habit) => habit.id === id ? { ...habit, ...draft } : habit)
+      return
+    }
     habits = [...habits, { ...draft, id: Math.max(0, ...habits.map((item) => item.id)) + 1, archived: false, checks: [] }]
+  },
+  async remove(id: number): Promise<void> {
+    habits = habits.filter((habit) => habit.id !== id)
   },
   async toggleToday(id: number): Promise<void> {
     const today = localDateKey()
