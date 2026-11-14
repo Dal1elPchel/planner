@@ -23,8 +23,9 @@
 Python 3.12, asyncio везде. FastAPI, Pydantic v2, SQLAlchemy 2.0 (async, asyncpg), Alembic,
 PostgreSQL 16, Redis (rate limiting, при необходимости FSM), aiogram 3, APScheduler 3,
 OpenAI API (только генерация тем рефлексии), pytest + pytest-asyncio, ruff.
-Фронтенд (`web/`): TypeScript, React, Vite, MobX (клиентское состояние), TanStack Query (серверные данные).
-Фронтенд не трогай, пока явно не попросят.
+Фронтенд (`web/`): TypeScript, React, Vite, Feature-Sliced Design, MobX (клиентское состояние),
+TanStack Query (серверные данные). UI веди параллельно с API; моки заменяй сгенерированным
+клиентом OpenAPI после появления соответствующих эндпоинтов.
 
 Зависимости: `backend/requirements.txt` (версии зафиксированы). Новую зависимость добавляй
 только если без неё нельзя, и упоминай в отчёте.
@@ -204,4 +205,8 @@ docker compose up -d postgres redis           # инфраструктура
 .\.venv\Scripts\python.exe -m uvicorn backend.api.main:app --reload        # API
 .\.venv\Scripts\python.exe -m pytest                                      # тесты
 .\.venv\Scripts\ruff check . && .\.venv\Scripts\ruff format .             # линтер и форматирование
+npm --prefix web install                                                   # зависимости Mini App
+npm --prefix web run dev                                                   # Mini App
+npm --prefix web run lint                                                  # ESLint
+npm --prefix web run build                                                 # проверка типов и production-сборка
 ```
