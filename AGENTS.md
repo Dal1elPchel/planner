@@ -201,6 +201,7 @@ alembic -c backend/alembic.ini upgrade head    # применить миграц
 alembic -c backend/alembic.ini downgrade base  # удалить схему
 alembic -c backend/alembic.ini check           # проверить расхождения моделей и БД
 python -m backend.bot.main                    # бот
+uvicorn backend.api.main:app --reload         # API
 pytest                                         # тесты
 ruff check . && ruff format .                 # линтер и форматирование
 ```
