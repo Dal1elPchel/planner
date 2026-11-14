@@ -4,9 +4,9 @@
 
 Правила:
 - Схему меняем только здесь + миграция Alembic (autogenerate, затем ручная проверка).
-- Все время в БД хранится как timestamptz (UTC). Календарные даты (due_date,
-  checked_on, entry_date, for_date) считаются по часовому поясу пользователя
-  в слое фасадов, а в БД лежат как обычный DATE.
+- Все время в БД хранится как timestamptz (UTC). Календарные даты (`checked_on`,
+  `entry_date`, `for_date`) считаются по часовому поясу пользователя в фасадах,
+  а в БД лежат как обычный DATE.
 - Лимиты длины продублированы здесь (БД) и в Pydantic-схемах (API).
   Числовые квоты (сколько задач на пользователя) живут в core/limits.py.
 """
@@ -72,6 +72,12 @@ class TaskStatus(str, enum.Enum):
     ACTIVE = "active"
     DONE = "done"
     CANCELLED = "cancelled"
+
+
+class TaskPriority(str, enum.Enum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
 
 
 class HabitPeriod(str, enum.Enum):
@@ -172,14 +178,13 @@ class Task(TimestampMixin, Base):
         default=TaskStatus.ACTIVE,
         server_default=TaskStatus.ACTIVE.value,
     )
-    # Матрица Эйзенхауэра: срочность и важность, 1 (низкая) .. 3 (высокая)
-    urgency: Mapped[int] = mapped_column(
-        SmallInteger, default=1, server_default=text("1")
+    priority: Mapped[TaskPriority] = mapped_column(
+        _enum(TaskPriority, "task_priority"),
+        default=TaskPriority.LOW,
+        server_default=TaskPriority.LOW.value,
     )
-    importance: Mapped[int] = mapped_column(
-        SmallInteger, default=1, server_default=text("1")
-    )
-    deadline: Mapped[date | None] = mapped_column(Date)
+    # UTC instant. UI/API accepts local date and time in the user's timezone.
+    deadline_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (
@@ -189,14 +194,12 @@ class Task(TimestampMixin, Base):
             "(status = 'done') = (completed_at IS NOT NULL)",
             name="done_has_completed_at",
         ),
-        CheckConstraint("urgency BETWEEN 1 AND 3", name="urgency_range"),
-        CheckConstraint("importance BETWEEN 1 AND 3", name="importance_range"),
         Index("ix_tasks_user_status", "user_id", "status"),
-        Index("ix_tasks_user_deadline", "user_id", "deadline"),
+        Index("ix_tasks_user_deadline", "user_id", "deadline_at"),
         # для шедулера: активные задачи по дате дедлайна
         Index(
             "ix_tasks_deadline_active",
-            "deadline",
+            "deadline_at",
             postgresql_where=text("status = 'active'"),
         ),
     )

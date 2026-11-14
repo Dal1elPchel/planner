@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pytest
 from sqlalchemy import func, select, text
@@ -16,14 +16,25 @@ async def expect_integrity_error(
             await session.execute(text(statement), parameters)
 
 
-@pytest.mark.parametrize("urgency", [5])
-async def test_task_urgency_check_constraint(session, make_user, urgency):
+@pytest.mark.parametrize("priority", ["urgent"])
+async def test_task_priority_check_constraint(session, make_user, priority):
     user = await make_user()
     await expect_integrity_error(
         session,
-        "INSERT INTO tasks (user_id, title, urgency) VALUES (:user_id, 'invalid', :urgency)",
-        {"user_id": user.id, "urgency": urgency},
+        "INSERT INTO tasks (user_id, title, priority) VALUES (:user_id, 'invalid', :priority)",
+        {"user_id": user.id, "priority": priority},
     )
+
+
+async def test_task_deadline_keeps_time_and_timezone(session, make_user):
+    user = await make_user(timezone="Europe/Moscow")
+    deadline_at = datetime(2026, 11, 15, 15, 30, tzinfo=UTC)
+    task = Task(user_id=user.id, title="report", deadline_at=deadline_at)
+    session.add(task)
+    await session.flush()
+    await session.refresh(task)
+
+    assert task.deadline_at == deadline_at
 
 
 @pytest.mark.parametrize(("period", "target"), [("week", 8), ("year", 367)])
