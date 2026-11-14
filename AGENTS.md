@@ -193,15 +193,14 @@ Router (FastAPI) -> Schemas (Pydantic) -> Facade -> Repository -> PostgreSQL
 (Агент: заполни и поддерживай актуальность по мере появления инфраструктуры.)
 
 ```
-python -m venv .venv                     # создать окружение (из корня)
-.venv/Scripts/Activate.ps1               # активировать (Windows PowerShell)
-pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+py -3.13 -m venv .venv                         # создать окружение (из корня)
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt
 docker compose up -d postgres redis           # инфраструктура
-alembic -c backend/alembic.ini upgrade head    # применить миграции
-alembic -c backend/alembic.ini downgrade base  # удалить схему
-alembic -c backend/alembic.ini check           # проверить расхождения моделей и БД
-python -m backend.bot.main                    # бот
-uvicorn backend.api.main:app --reload         # API
-pytest                                         # тесты
-ruff check . && ruff format .                 # линтер и форматирование
+.\.venv\Scripts\python.exe -m alembic -c backend/alembic.ini upgrade head   # применить миграции
+.\.venv\Scripts\python.exe -m alembic -c backend/alembic.ini downgrade base # удалить схему
+.\.venv\Scripts\python.exe -m alembic -c backend/alembic.ini check          # проверить расхождения
+.\.venv\Scripts\python.exe -m backend.bot.main                             # бот
+.\.venv\Scripts\python.exe -m uvicorn backend.api.main:app --reload        # API
+.\.venv\Scripts\python.exe -m pytest                                      # тесты
+.\.venv\Scripts\ruff check . && .\.venv\Scripts\ruff format .             # линтер и форматирование
 ```
