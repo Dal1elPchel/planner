@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from backend.api.deps import CurrentUserId, SessionDep
 from backend.api.schemas.me import MeResponse, MeUpdateRequest
+from backend.core.facades.admin import AdminFacade
 from backend.core.facades.users import UserSettingsUpdate, UsersFacade
 
 router = APIRouter(tags=["me"])
@@ -22,6 +23,8 @@ async def update_me(
     user_id: CurrentUserId,
     session: SessionDep,
 ) -> MeResponse:
+    if changes.model_fields_set - {"timezone"}:
+        await AdminFacade(session).require_open()
     user = await UsersFacade(session).update_settings(
         user_id,
         UserSettingsUpdate(**changes.model_dump()),

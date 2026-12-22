@@ -18,6 +18,7 @@ from datetime import date, datetime, time
 
 from sqlalchemy import (
     BigInteger,
+    JSON,
     Boolean,
     CheckConstraint,
     Date,
@@ -101,6 +102,41 @@ class NotificationKind(str, enum.Enum):
     MORNING = "morning"
     EVENING = "evening"
     DEADLINE = "deadline"
+
+
+class AdminPermission(str, enum.Enum):
+    ADD = "add"
+    REMOVE = "remove"
+    EDIT = "edit"
+    FREEZE = "freeze"
+    BROADCAST = "broadcast"
+
+
+class Admin(Base):
+    __tablename__ = "admins"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    permissions: Mapped[list[str]] = mapped_column(JSON)
+
+
+class PlannerState(Base):
+    __tablename__ = "planner_state"
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    notice: Mapped[str | None] = mapped_column(String(1000))
+    __table_args__ = (CheckConstraint("id = 1", name="singleton"),)
+
+
+class Broadcast(Base):
+    __tablename__ = "broadcasts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    request_id: Mapped[str] = mapped_column(String(36), unique=True)
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    body: Mapped[str] = mapped_column(String(3000))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    cursor: Mapped[int] = mapped_column(default=0)
+    last_id: Mapped[int]
+    sent: Mapped[int] = mapped_column(default=0)
+    failed: Mapped[int] = mapped_column(default=0)
+    finished: Mapped[bool] = mapped_column(default=False, index=True)
 
 
 class NotificationStatus(str, enum.Enum):

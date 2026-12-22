@@ -116,6 +116,293 @@
         ]
       }
     },
+    "/api/v1/admin/status": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Status",
+        "operationId": "status_api_v1_admin_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Panel",
+        "operationId": "panel_api_v1_admin_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Panel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/members": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Add",
+        "operationId": "add_api_v1_admin_members_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewMember"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/members/{tg_id}": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Edit",
+        "operationId": "edit_api_v1_admin_members__tg_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tg_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "exclusiveMaximum": 4503599627370496,
+              "exclusiveMinimum": 0,
+              "title": "Tg Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Rights"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Remove",
+        "operationId": "remove_api_v1_admin_members__tg_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tg_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "exclusiveMaximum": 4503599627370496,
+              "exclusiveMinimum": 0,
+              "title": "Tg Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/leave": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Leave",
+        "operationId": "leave_api_v1_admin_leave_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/maintenance": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Freeze",
+        "operationId": "freeze_api_v1_admin_maintenance_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Maintenance"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/broadcasts": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Send",
+        "operationId": "send_api_v1_admin_broadcasts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Announcement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Delivery"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/tasks": {
       "get": {
         "tags": [
@@ -1050,6 +1337,39 @@
   },
   "components": {
     "schemas": {
+      "AdminPermission": {
+        "type": "string",
+        "enum": [
+          "add",
+          "remove",
+          "edit",
+          "freeze",
+          "broadcast"
+        ],
+        "title": "AdminPermission"
+      },
+      "Announcement": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Request Id"
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 3000,
+            "minLength": 1,
+            "title": "Body"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request_id",
+          "body"
+        ],
+        "title": "Announcement"
+      },
       "AuthTokenResponse": {
         "properties": {
           "access_token": {
@@ -1072,6 +1392,34 @@
           "expires_in"
         ],
         "title": "AuthTokenResponse"
+      },
+      "Delivery": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "sent": {
+            "type": "integer",
+            "title": "Sent"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          },
+          "finished": {
+            "type": "boolean",
+            "title": "Finished"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "sent",
+          "failed",
+          "finished"
+        ],
+        "title": "Delivery"
       },
       "HTTPValidationError": {
         "properties": {
@@ -1313,6 +1661,28 @@
         ],
         "title": "HabitWithChecks"
       },
+      "Maintenance": {
+        "properties": {
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "notice"
+        ],
+        "title": "Maintenance"
+      },
       "MeResponse": {
         "properties": {
           "id": {
@@ -1488,6 +1858,129 @@
         "additionalProperties": false,
         "type": "object",
         "title": "MeUpdateRequest"
+      },
+      "Member": {
+        "properties": {
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/AdminPermission"
+            },
+            "type": "array",
+            "uniqueItems": true,
+            "title": "Permissions"
+          },
+          "tg_id": {
+            "type": "integer",
+            "exclusiveMaximum": 4503599627370496.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Tg Id"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "self": {
+            "type": "boolean",
+            "title": "Self"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "permissions",
+          "tg_id",
+          "username",
+          "name",
+          "self"
+        ],
+        "title": "Member"
+      },
+      "NewMember": {
+        "properties": {
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/AdminPermission"
+            },
+            "type": "array",
+            "uniqueItems": true,
+            "title": "Permissions"
+          },
+          "tg_id": {
+            "type": "integer",
+            "exclusiveMaximum": 4503599627370496.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Tg Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "permissions",
+          "tg_id"
+        ],
+        "title": "NewMember"
+      },
+      "Panel": {
+        "properties": {
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            },
+            "type": "array",
+            "title": "Members"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice"
+          },
+          "audience": {
+            "type": "integer",
+            "title": "Audience"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Delivery"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "members",
+          "notice",
+          "audience",
+          "latest"
+        ],
+        "title": "Panel"
       },
       "RandomTopicResponse": {
         "properties": {
@@ -1729,6 +2222,49 @@
         "additionalProperties": false,
         "type": "object",
         "title": "ReflectionUpdate"
+      },
+      "Rights": {
+        "properties": {
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/AdminPermission"
+            },
+            "type": "array",
+            "uniqueItems": true,
+            "title": "Permissions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "permissions"
+        ],
+        "title": "Rights"
+      },
+      "Status": {
+        "properties": {
+          "is_admin": {
+            "type": "boolean",
+            "title": "Is Admin"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice"
+          }
+        },
+        "type": "object",
+        "required": [
+          "is_admin",
+          "notice"
+        ],
+        "title": "Status"
       },
       "TaskCreateRequest": {
         "properties": {

@@ -25,6 +25,7 @@ class UsersRepository:
         username: str | None,
         first_name: str | None,
         language_code: str | None,
+        from_bot: bool = True,
     ) -> User:
         statement = (
             insert(User)
@@ -33,6 +34,7 @@ class UsersRepository:
                 username=username,
                 first_name=first_name,
                 language_code=language_code,
+                is_active=from_bot,
             )
             .on_conflict_do_update(
                 index_elements=[User.tg_id],
@@ -40,7 +42,7 @@ class UsersRepository:
                     "username": username,
                     "first_name": first_name,
                     "language_code": language_code,
-                    "is_active": True,
+                    **({"is_active": True} if from_bot else {}),
                     "updated_at": func.now(),
                 },
             )

@@ -8,6 +8,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 from backend.core.config import get_settings
 from backend.core.db import session_scope
+from backend.core.facades.admin import AdminFacade
 from backend.core.facades.notifications import NotificationsFacade
 from backend.core.facades.users import UsersFacade
 from backend.core.limits import DEADLINE_REMINDER_HOUR
@@ -18,6 +19,8 @@ logger = logging.getLogger(__name__)
 
 async def dispatch_notifications(bot: Bot) -> None:
     async with session_scope() as session:
+        if await AdminFacade(session).notice():
+            return
         users = await NotificationsFacade(session).users()
     for user in users:
         try:

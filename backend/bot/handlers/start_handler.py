@@ -4,6 +4,7 @@ from aiogram.filters import Command, CommandStart
 from backend.bot.keyboards import reminders_keyboard
 from backend.core.config import get_settings
 from backend.core.db import session_scope
+from backend.core.facades.admin import AdminFacade
 from backend.core.facades.users import UsersFacade
 
 router = Router(name="start")
@@ -16,6 +17,7 @@ async def start_handler(message: types.Message) -> None:
         return
 
     async with session_scope() as session:
+        notice = await AdminFacade(session).notice()
         user = await UsersFacade(session).upsert_from_telegram(
             tg_id=telegram_user.id,
             username=telegram_user.username,
@@ -24,6 +26,9 @@ async def start_handler(message: types.Message) -> None:
         )
 
     settings = get_settings()
+    if notice:
+        await message.answer(notice, parse_mode=None)
+        return
     text = (
         "Добро пожаловать! Управляйте напоминаниями: задачи с дедлайном, "
         "утро и вечер включаются независимо.\n\n"
@@ -43,6 +48,9 @@ async def reminders_handler(message: types.Message) -> None:
         return
 
     async with session_scope() as session:
+        if notice := await AdminFacade(session).notice():
+            await message.answer(notice, parse_mode=None)
+            return
         user = await UsersFacade(session).get_by_telegram_id(telegram_user.id)
 
     settings = get_settings()

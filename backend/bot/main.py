@@ -10,6 +10,7 @@ from apscheduler.triggers.interval import IntervalTrigger
 from backend.bot.handlers import routers
 from backend.bot.middlewares.errors import ErrorMiddleware
 from backend.bot.middlewares.throttling import ThrottlingMiddleware
+from backend.bot.scheduler.broadcasts import dispatch_broadcasts
 from backend.bot.scheduler.jobs import cleanup_notification_log, dispatch_notifications
 from backend.core.config import get_settings
 from backend.core.limits import NOTIFICATION_TICK_SECONDS
@@ -34,6 +35,14 @@ async def main() -> None:
     ) as bot:
         scheduler = AsyncIOScheduler(timezone="UTC")
         scheduler.add_job(
+            dispatch_broadcasts,
+            IntervalTrigger(seconds=5),
+            args=[bot],
+            id="broadcasts",
+            max_instances=1,
+            coalesce=True,
+        )
+        scheduler.add_job(
             dispatch_notifications,
             IntervalTrigger(seconds=NOTIFICATION_TICK_SECONDS),
             args=[bot],
@@ -50,7 +59,7 @@ async def main() -> None:
         )
         scheduler.start()
         try:
-            await bot.delete_webhook(drop_pending_updates=True)
+            await bot.delete_webhook(drop_pending_updates=False)
             await dp.start_polling(bot)
         finally:
             scheduler.shutdown(wait=False)

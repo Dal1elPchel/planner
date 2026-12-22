@@ -3,14 +3,16 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
 
+from backend.api.deps import CurrentUserId, SessionDep
 from backend.api.limiter import limiter
 from backend.api.middleware import RequestBodyLimitMiddleware
+from backend.api.routers.admin import router as admin_router
 from backend.api.routers.auth import router as auth_router
 from backend.api.routers.habits import router as habits_router
 from backend.api.routers.me import router as me_router
@@ -18,7 +20,16 @@ from backend.api.routers.reflections import router as reflections_router
 from backend.api.routers.tasks import router as tasks_router
 from backend.core.config import get_settings
 from backend.core.db import get_engine
-from backend.core.errors import Conflict, DomainError, InvalidInput, NotFound, QuotaExceeded
+from backend.core.errors import (
+    Conflict,
+    DomainError,
+    Forbidden,
+    Frozen,
+    InvalidInput,
+    NotFound,
+    QuotaExceeded,
+)
+from backend.core.facades.admin import AdminFacade
 
 
 def resolve_cors_origins(configured: list[str], webapp_url: str | None) -> list[str]:
@@ -32,6 +43,8 @@ def resolve_cors_origins(configured: list[str], webapp_url: str | None) -> list[
 
 logger = logging.getLogger(__name__)
 DOMAIN_ERROR_STATUS = {
+    Frozen: 503,
+    Forbidden: 403,
     NotFound: 404,
     Conflict: 409,
     QuotaExceeded: 409,
@@ -68,9 +81,15 @@ app.add_middleware(
 )
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(me_router, prefix="/api/v1")
-app.include_router(tasks_router, prefix="/api/v1")
-app.include_router(habits_router, prefix="/api/v1")
-app.include_router(reflections_router, prefix="/api/v1")
+app.include_router(admin_router, prefix="/api/v1")
+
+
+async def require_open(session: SessionDep, user_id: CurrentUserId) -> None:
+    await AdminFacade(session).require_open()
+
+
+for planner_router in (tasks_router, habits_router, reflections_router):
+    app.include_router(planner_router, prefix="/api/v1", dependencies=[Depends(require_open)])
 
 
 @app.get("/health", include_in_schema=False)

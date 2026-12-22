@@ -29,6 +29,7 @@ async def authenticate_telegram(
     )
     user = await UsersFacade(session).upsert_from_telegram(
         tg_id=telegram_data.user.id,
+        from_bot=False,
         username=telegram_data.user.username,
         first_name=telegram_data.user.first_name,
         language_code=telegram_data.user.language_code,

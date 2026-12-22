@@ -30,6 +30,7 @@ class UsersFacade:
         username: str | None = None,
         first_name: str | None = None,
         language_code: str | None = None,
+        from_bot: bool = True,
     ) -> User:
         try:
             if tg_id <= 0:
@@ -40,6 +41,7 @@ class UsersFacade:
                 username=self._normalize_text(username, 64),
                 first_name=self._normalize_text(first_name, 128),
                 language_code=self._normalize_text(language_code, 8),
+                from_bot=from_bot,
             )
             await self.session.commit()
             return user
@@ -103,6 +105,10 @@ class UsersFacade:
         except Exception:
             await self.session.rollback()
             raise
+
+    async def mark_unblocked(self, tg_id: int) -> None:
+        async with self.session.begin():
+            await self.repository.set_active_by_tg_id(tg_id, is_active=True)
 
     @staticmethod
     def _normalize_text(value: str | None, max_length: int) -> str | None:
