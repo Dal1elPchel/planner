@@ -1,5 +1,23 @@
 # Deployment layout
 
+## Current production deployment
+
+Cloudflare builds the Mini App from Dal1elPchel/planner-web main. Update its
+`.env.production` if the VPS address changes. The bot uses the Cloudflare URL.
+
+On Pulsar, `planner-update.timer` polls Dal1elPchel/planner main every minute.
+The installed copy of `deploy/pulsar-update.sh` lives at `/usr/local/sbin/planner-update`.
+It builds from the latest Git archive, backs up Postgres, then updates API and bot.
+The server keeps its own `/opt/planner/.env`, Compose override and Caddyfile.
+Review changes to the updater itself and install them over SSH separately.
+Inspect `journalctl -u planner-update` and `/opt/planner/.deployed` for rollout status.
+Image rollback does not revert database migrations.
+
+`planner-backup.timer` runs daily at 03:15 UTC. Dumps in `/var/backups/planner`
+are copied to the owner's Windows profile by the Planner-Pulsar-Backup task.
+
+## Alternative single-origin setup
+
 The web app, API, and bot can be deployed independently while staying in this repository. The web image
 uses `web/` as its build input; the backend image uses `backend/`. Caddy serves the compiled Mini App
 and forwards `/api/*` to FastAPI on the same HTTPS origin. This keeps the Mini App URL stable and avoids
