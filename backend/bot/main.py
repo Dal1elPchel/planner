@@ -9,6 +9,7 @@ from apscheduler.triggers.interval import IntervalTrigger
 
 from backend.bot.handlers import routers
 from backend.bot.middlewares.errors import ErrorMiddleware
+from backend.bot.middlewares.maintenance import MaintenanceMiddleware
 from backend.bot.middlewares.throttling import ThrottlingMiddleware
 from backend.bot.scheduler.broadcasts import dispatch_broadcasts
 from backend.bot.scheduler.jobs import cleanup_notification_log, dispatch_notifications
@@ -26,6 +27,7 @@ async def main() -> None:
     for observer in (dp.message, dp.callback_query):
         observer.outer_middleware(error_middleware)
         observer.outer_middleware(throttling_middleware)
+        observer.middleware(MaintenanceMiddleware())
     for router in routers:
         dp.include_router(router)
 

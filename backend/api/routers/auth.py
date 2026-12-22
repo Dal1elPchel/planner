@@ -1,7 +1,7 @@
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends
 
 from backend.api.deps import SessionDep
-from backend.api.limiter import limiter
+from backend.api.limiter import auth_limit
 from backend.api.schemas.auth import AuthTokenResponse, TelegramAuthRequest
 from backend.api.security import (
     JWT_LIFETIME_SECONDS,
@@ -10,15 +10,12 @@ from backend.api.security import (
 )
 from backend.core.config import get_settings
 from backend.core.facades.users import UsersFacade
-from backend.core.limits import AUTH_RATE_LIMIT_PER_MINUTE
 
-router = APIRouter(prefix="/auth", tags=["auth"])
+router = APIRouter(prefix="/auth", tags=["auth"], dependencies=[Depends(auth_limit)])
 
 
 @router.post("/telegram", response_model=AuthTokenResponse)
-@limiter.limit(f"{AUTH_RATE_LIMIT_PER_MINUTE}/minute")
 async def authenticate_telegram(
-    request: Request,
     data: TelegramAuthRequest,
     session: SessionDep,
 ) -> AuthTokenResponse:

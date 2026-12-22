@@ -35,10 +35,7 @@ services:
       DATABASE_URL: "${DATABASE_URL_DOCKER:-}"
       REDIS_URL: "${REDIS_URL_DOCKER:-redis://redis:6379/0}"
       CORS_ORIGINS: "${CORS_ORIGINS:-[]}"
-    command:
-      - sh
-      - -c
-      - python -m alembic -c backend/alembic.ini upgrade head && exec python -m uvicorn backend.api.main:app --host 0.0.0.0 --port 8000
+    command: ["python", "-m", "uvicorn", "backend.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
     depends_on:
       postgres:
         condition: service_healthy

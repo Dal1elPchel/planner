@@ -23,6 +23,7 @@ class Member(NewMember):
     username: str | None
     name: str | None
     self: bool
+    is_owner: bool
 
 
 class Delivery(BaseModel):

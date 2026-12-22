@@ -46,6 +46,11 @@ async def remove(tg_id: TelegramId, user_id: CurrentUserId, session: SessionDep)
     await AdminFacade(session).change(user_id, AdminPermission.REMOVE, tg_id)
 
 
+@router.put("/owner/{tg_id}", status_code=204)
+async def transfer(tg_id: TelegramId, user_id: CurrentUserId, session: SessionDep) -> None:
+    await AdminFacade(session).transfer(user_id, tg_id)
+
+
 @router.post("/leave", status_code=204)
 async def leave(user_id: CurrentUserId, session: SessionDep) -> None:
     await AdminFacade(session).change(user_id, None)

@@ -2,7 +2,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.core.errors import Conflict, Forbidden, Frozen, InvalidInput, NotFound
+from backend.core.errors import Conflict, Forbidden, Frozen, InvalidInput, NotFound, RateLimited
 from backend.core.models import Admin, Broadcast
 from backend.core.models import AdminPermission as Permission
 from backend.core.repositories.admin import AdminRepository
@@ -19,7 +19,7 @@ class AdminFacade:
         if not 0 < tg_id < 2**52:
             raise InvalidInput("Invalid Telegram ID")
         async with self.db.begin():
-            await self.repo.lock()
+            state = await self.repo.lock()
             if await self.repo.members():
                 raise Conflict("Администратор уже назначен")
             user = await self.users.get_by_tg_id(tg_id)
@@ -28,6 +28,8 @@ class AdminFacade:
                     tg_id, None, None, None, from_bot=False
                 )
             self.db.add(Admin(user_id=user.id, permissions=[p.value for p in Permission]))
+            await self.db.flush()
+            state.owner_id = user.id
 
     async def notice(self) -> str | None:
         async with self.db.begin():
@@ -54,6 +56,7 @@ class AdminFacade:
         async with self.db.begin():
             actor = await self._authorize(user_id)
             members = await self.repo.members()
+            owner = await self.repo.owner()
             count, _ = await self.repo.audience()
             latest = await self.repo.latest() if Permission.BROADCAST in actor.permissions else None
             return {
@@ -63,6 +66,7 @@ class AdminFacade:
                         "username": u.username,
                         "name": u.first_name,
                         "permissions": a.permissions,
+                        "is_owner": u.id == owner,
                         "self": u.id == user_id,
                     }
                     for a, u in members
@@ -80,7 +84,7 @@ class AdminFacade:
         permissions: set[Permission] | None = None,
     ) -> None:
         async with self.db.begin():
-            await self.repo.lock()
+            state = await self.repo.lock()
             actor = await self._authorize(user_id, action)
             if action is None:
                 target = actor
@@ -92,7 +96,7 @@ class AdminFacade:
                     raise Forbidden(
                         "Себе права менять нельзя. Для выхода выберите «Выйти из админки»."
                     )
-                target = await self.db.get(Admin, user.id)
+                target = await self.db.get(Admin, user.id, populate_existing=True)
                 if action == Permission.ADD:
                     if target:
                         raise Conflict("Пользователь уже администратор.")
@@ -100,6 +104,8 @@ class AdminFacade:
                     self.db.add(target)
                 if not target:
                     raise NotFound("Администратор не найден.")
+            if target.user_id == state.owner_id:
+                raise Forbidden("Сначала владелец должен передать управление.")
             if action in (None, Permission.REMOVE):
                 if len(await self.repo.members()) <= 1:
                     raise Conflict("Последний администратор не может выйти.")
@@ -109,6 +115,19 @@ class AdminFacade:
                 if not (new ^ set(target.permissions)) <= set(actor.permissions):
                     raise Forbidden("Можно менять только те права, которые есть у вас.")
                 target.permissions = sorted(new)
+
+    async def transfer(self, user_id: int, tg_id: int) -> None:
+        async with self.db.begin():
+            state = await self.repo.lock()
+            await self._authorize(user_id)
+            if state.owner_id != user_id:
+                raise Forbidden("Только владелец может передать управление.")
+            user = await self.users.get_by_tg_id(tg_id)
+            target = await self.db.get(Admin, user.id, populate_existing=True) if user else None
+            if not target or target.user_id == user_id:
+                raise InvalidInput("Выберите другого администратора.")
+            target.permissions = [p.value for p in Permission]
+            state.owner_id = target.user_id
 
     async def freeze(self, user_id: int, notice: str | None) -> None:
         async with self.db.begin():
@@ -130,6 +149,8 @@ class AdminFacade:
                 if existing.author_id != user_id or existing.body != body:
                     raise Conflict("Запрос уже использован.")
                 return existing
+            if await self.repo.recent_broadcasts(user_id) >= 3:
+                raise RateLimited()
             if await self.repo.pending():
                 raise Conflict("Дождитесь завершения текущей рассылки.")
             count, last = await self.repo.audience()

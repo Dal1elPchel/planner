@@ -1,10 +1,11 @@
 from collections.abc import AsyncIterator
 from typing import Annotated
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.api.limiter import user_limit
 from backend.api.security import decode_access_token
 from backend.core.config import get_settings
 from backend.core.db import session_scope
@@ -21,6 +22,7 @@ SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
 
 async def get_current_user_id(
+    request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
 ) -> int:
     if credentials is None or credentials.scheme.lower() != "bearer":
@@ -31,7 +33,7 @@ async def get_current_user_id(
         )
 
     try:
-        return decode_access_token(
+        user_id = decode_access_token(
             credentials.credentials,
             get_settings().jwt_secret.get_secret_value(),
         )
@@ -41,6 +43,8 @@ async def get_current_user_id(
             detail={"code": "unauthorized", "message": "Invalid or expired token"},
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
+    await user_limit(request, user_id)
+    return user_id
 
 
 CurrentUserId = Annotated[int, Depends(get_current_user_id)]

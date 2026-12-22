@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -9,7 +11,14 @@ class AdminRepository:
         self.db = session
 
     async def lock(self) -> PlannerState:
-        return (await self.db.scalars(select(PlannerState).with_for_update())).one()
+        return (
+            await self.db.scalars(
+                select(PlannerState).with_for_update().execution_options(populate_existing=True)
+            )
+        ).one()
+
+    async def owner(self) -> int | None:
+        return await self.db.scalar(select(PlannerState.owner_id))
 
     async def notice(self) -> str | None:
         return await self.db.scalar(select(PlannerState.notice))
@@ -27,6 +36,17 @@ class AdminRepository:
             )
         ).one()
         return row[0], row[1] or 0
+
+    async def recent_broadcasts(self, author_id: int) -> int:
+        return (
+            await self.db.scalar(
+                select(func.count(Broadcast.id)).where(
+                    Broadcast.author_id == author_id,
+                    Broadcast.created_at > func.now() - timedelta(minutes=1),
+                )
+            )
+            or 0
+        )
 
     async def latest(self) -> Broadcast | None:
         return await self.db.scalar(select(Broadcast).order_by(Broadcast.id.desc()).limit(1))

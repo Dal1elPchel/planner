@@ -27,7 +27,7 @@ def can_send(data: dict) -> bool:
     return any(m["self"] and "broadcast" in m["permissions"] for m in data["members"])
 
 
-@router.message(Command("id"))
+@router.message(Command("id"), flags={"during_maintenance": True})
 async def show_id(message: types.Message) -> None:
     tg = message.from_user
     async with session_scope() as session:
@@ -37,7 +37,7 @@ async def show_id(message: types.Message) -> None:
     await message.answer(f"Ваш Telegram ID — <code>{message.from_user.id}</code>")
 
 
-@router.message(Command("admin"))
+@router.message(Command("admin"), flags={"during_maintenance": True})
 async def show_panel(message: types.Message, state: FSMContext) -> None:
     await state.clear()
     try:
@@ -67,6 +67,8 @@ async def show_panel(message: types.Message, state: FSMContext) -> None:
     for m in data["members"]:
         url = f"https://t.me/{m['username']}" if m["username"] else f"tg://user?id={m['tg_id']}"
         name = escape(m["name"] or m["username"] or str(m["tg_id"]))
+        if m["is_owner"]:
+            name += " · владелец"
         if len("\n".join(lines)) > 3000:
             await message.answer("\n".join(lines))
             lines = []
@@ -77,7 +79,7 @@ async def show_panel(message: types.Message, state: FSMContext) -> None:
     )
 
 
-@router.callback_query(F.data == "crm:write")
+@router.callback_query(F.data == "crm:write", flags={"during_maintenance": True})
 async def write(callback: types.CallbackQuery, state: FSMContext) -> None:
     try:
         if not can_send(await panel(callback.from_user.id)):
@@ -93,13 +95,15 @@ async def write(callback: types.CallbackQuery, state: FSMContext) -> None:
     )
 
 
-@router.message(Command("cancel"))
+@router.message(Command("cancel"), flags={"during_maintenance": True})
 async def cancel(message: types.Message, state: FSMContext) -> None:
     await state.clear()
     await message.answer("Действие отменено.")
 
 
-@router.message(StateFilter("announcement"), F.text, ~F.text.startswith("/"))
+@router.message(
+    StateFilter("announcement"), F.text, ~F.text.startswith("/"), flags={"during_maintenance": True}
+)
 async def preview(message: types.Message, state: FSMContext) -> None:
     body = message.text.strip()
     if not 1 <= len(body) <= 3000:
@@ -130,7 +134,10 @@ async def preview(message: types.Message, state: FSMContext) -> None:
     )
 
 
-@router.callback_query(F.data.startswith("crm:send:") | F.data.startswith("crm:cancel:"))
+@router.callback_query(
+    F.data.startswith("crm:send:") | F.data.startswith("crm:cancel:"),
+    flags={"during_maintenance": True},
+)
 async def confirm(callback: types.CallbackQuery, state: FSMContext) -> None:
     draft = await state.get_data()
     _, action, key = callback.data.split(":", 2)

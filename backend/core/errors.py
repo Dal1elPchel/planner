@@ -30,6 +30,11 @@ class Forbidden(DomainError):
         super().__init__("forbidden", message)
 
 
+class RateLimited(DomainError):
+    def __init__(self) -> None:
+        super().__init__("rate_limit_exceeded", "Слишком много рассылок. Подождите минуту.")
+
+
 class Frozen(DomainError):
     def __init__(self, message: str) -> None:
         super().__init__("maintenance", message)

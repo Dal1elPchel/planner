@@ -10,5 +10,6 @@ COPY backend ./backend
 COPY docs ./docs
 COPY deploy/railway-start.sh ./deploy/railway-start.sh
 
+USER 10001:10001
 EXPOSE 8000
 CMD ["sh", "deploy/railway-start.sh"]

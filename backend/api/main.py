@@ -7,10 +7,9 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from slowapi.errors import RateLimitExceeded
+from redis.asyncio import Redis
 
 from backend.api.deps import CurrentUserId, SessionDep
-from backend.api.limiter import limiter
 from backend.api.middleware import RequestBodyLimitMiddleware
 from backend.api.routers.admin import router as admin_router
 from backend.api.routers.auth import router as auth_router
@@ -28,6 +27,7 @@ from backend.core.errors import (
     InvalidInput,
     NotFound,
     QuotaExceeded,
+    RateLimited,
 )
 from backend.core.facades.admin import AdminFacade
 
@@ -43,6 +43,7 @@ def resolve_cors_origins(configured: list[str], webapp_url: str | None) -> list[
 
 logger = logging.getLogger(__name__)
 DOMAIN_ERROR_STATUS = {
+    RateLimited: 429,
     Frozen: 503,
     Forbidden: 403,
     NotFound: 404,
@@ -53,23 +54,20 @@ DOMAIN_ERROR_STATUS = {
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    yield
-    await get_engine().dispose()
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async with Redis.from_url(
+        settings.redis_url, socket_timeout=2, socket_connect_timeout=2
+    ) as redis:
+        app.state.redis = redis
+        app.state.rate_prefix = "planner:rate"
+        try:
+            yield
+        finally:
+            await get_engine().dispose()
 
 
 app = FastAPI(title="Planner API", version="1.0.0", lifespan=lifespan)
 settings = get_settings()
-app.state.limiter = limiter
-
-
-@app.exception_handler(RateLimitExceeded)
-async def handle_rate_limit(_: Request, __: RateLimitExceeded) -> JSONResponse:
-    return JSONResponse(
-        status_code=429,
-        content={"code": "rate_limit_exceeded", "message": "Too many requests"},
-    )
-
 
 app.add_middleware(RequestBodyLimitMiddleware)
 app.add_middleware(
@@ -102,6 +100,7 @@ async def handle_domain_error(_: Request, error: DomainError) -> JSONResponse:
     status_code = DOMAIN_ERROR_STATUS.get(type(error), 400)
     return JSONResponse(
         status_code=status_code,
+        headers={"Retry-After": "60"} if status_code == 429 else None,
         content={"code": error.code, "message": error.message},
     )
 

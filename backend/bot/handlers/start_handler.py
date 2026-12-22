@@ -10,7 +10,7 @@ from backend.core.facades.users import UsersFacade
 router = Router(name="start")
 
 
-@router.message(CommandStart(), F.chat.type == "private")
+@router.message(CommandStart(), F.chat.type == "private", flags={"during_maintenance": True})
 async def start_handler(message: types.Message) -> None:
     telegram_user = message.from_user
     if telegram_user is None:
@@ -48,9 +48,6 @@ async def reminders_handler(message: types.Message) -> None:
         return
 
     async with session_scope() as session:
-        if notice := await AdminFacade(session).notice():
-            await message.answer(notice, parse_mode=None)
-            return
         user = await UsersFacade(session).get_by_telegram_id(telegram_user.id)
 
     settings = get_settings()

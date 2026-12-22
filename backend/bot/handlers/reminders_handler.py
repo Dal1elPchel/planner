@@ -3,7 +3,6 @@ from aiogram import F, Router, types
 from backend.bot.keyboards import reminders_keyboard
 from backend.core.config import get_settings
 from backend.core.db import session_scope
-from backend.core.facades.admin import AdminFacade
 from backend.core.facades.users import UserSettingsUpdate, UsersFacade
 
 router = Router(name="reminders")
@@ -29,10 +28,6 @@ async def toggle_reminder(callback: types.CallbackQuery) -> None:
 
     attribute, label = setting
     async with session_scope() as session:
-        if notice := await AdminFacade(session).notice():
-            await callback.answer("Планировщик на паузе.")
-            await callback.message.answer(notice, parse_mode=None)
-            return
         facade = UsersFacade(session)
         user = await facade.get_by_telegram_id(callback.from_user.id)
         enabled = not getattr(user, attribute)

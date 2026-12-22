@@ -1,4 +1,10 @@
 .env
+.env.*
+!.env.example
+*.dump
+*.key
+*.pem
+*.p12
 .env
 .venv/
 venv/

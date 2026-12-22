@@ -121,6 +121,7 @@ class Admin(Base):
 class PlannerState(Base):
     __tablename__ = "planner_state"
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("admins.user_id", ondelete="RESTRICT"))
     notice: Mapped[str | None] = mapped_column(String(1000))
     __table_args__ = (CheckConstraint("id = 1", name="singleton"),)
 

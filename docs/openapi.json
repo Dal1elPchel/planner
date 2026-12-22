@@ -299,6 +299,48 @@
         }
       }
     },
+    "/api/v1/admin/owner/{tg_id}": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Transfer",
+        "operationId": "transfer_api_v1_admin_owner__tg_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tg_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "exclusiveMaximum": 4503599627370496,
+              "exclusiveMinimum": 0,
+              "title": "Tg Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/leave": {
       "post": {
         "tags": [
@@ -1900,6 +1942,10 @@
           "self": {
             "type": "boolean",
             "title": "Self"
+          },
+          "is_owner": {
+            "type": "boolean",
+            "title": "Is Owner"
           }
         },
         "additionalProperties": false,
@@ -1909,7 +1955,8 @@
           "tg_id",
           "username",
           "name",
-          "self"
+          "self",
+          "is_owner"
         ],
         "title": "Member"
       },
