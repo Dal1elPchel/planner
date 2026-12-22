@@ -88,6 +88,7 @@ class HabitPeriod(str, enum.Enum):
 
 class ReflectionKind(str, enum.Enum):
     TOPIC = "topic"  # заметка на тему («5 моих достоинств»)
+    NOTE = "note"  # свободная заметка без вопроса
     DAILY_REVIEW = "daily_review"  # вечерние итоги дня
 
 
@@ -110,9 +111,7 @@ class NotificationStatus(str, enum.Enum):
 
 
 class TimestampMixin:
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
@@ -132,31 +131,37 @@ class User(TimestampMixin, Base):
     first_name: Mapped[str | None] = mapped_column(String(128))
     language_code: Mapped[str | None] = mapped_column(String(8))
     # Уровень пользователя (поле из прототипа; механика пока не определена)
-    level: Mapped[int] = mapped_column(
-        SmallInteger, default=1, server_default=text("1")
-    )
+    level: Mapped[int] = mapped_column(SmallInteger, default=1, server_default=text("1"))
 
     # IANA-имя ("Europe/Paris"). Валидируется через zoneinfo в слое схем/фасада.
-    timezone: Mapped[str] = mapped_column(
-        String(64), default="UTC", server_default="UTC"
-    )
+    timezone: Mapped[str] = mapped_column(String(64), default="UTC", server_default="UTC")
     morning_time: Mapped[time] = mapped_column(
         Time, default=time(8, 0), server_default=text("'08:00'")
     )
     evening_time: Mapped[time] = mapped_column(
         Time, default=time(21, 0), server_default=text("'21:00'")
     )
-    notifications_enabled: Mapped[bool] = mapped_column(
-        Boolean, default=True, server_default=text("true")
+    task_reminders_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false")
+    )
+    morning_reminders_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false")
+    )
+    evening_reminders_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false")
     )
     # false, если бот заблокирован пользователем (TelegramForbiddenError)
-    is_active: Mapped[bool] = mapped_column(
-        Boolean, default=True, server_default=text("true")
-    )
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
 
     __table_args__ = (
         CheckConstraint("level >= 1", name="level_positive"),
-        Index("ix_users_active_notifications", "is_active", "notifications_enabled"),
+        Index(
+            "ix_users_active_notifications",
+            "is_active",
+            "task_reminders_enabled",
+            "morning_reminders_enabled",
+            "evening_reminders_enabled",
+        ),
     )
 
 
@@ -185,6 +190,8 @@ class Task(TimestampMixin, Base):
     )
     # UTC instant. UI/API accepts local date and time in the user's timezone.
     deadline_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Optional end of a deadline window. NULL keeps legacy single-instant deadlines.
+    deadline_end_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (
@@ -193,6 +200,11 @@ class Task(TimestampMixin, Base):
         CheckConstraint(
             "(status = 'done') = (completed_at IS NOT NULL)",
             name="done_has_completed_at",
+        ),
+        CheckConstraint(
+            """deadline_end_at IS NULL
+            OR (deadline_at IS NOT NULL AND deadline_end_at >= deadline_at)""",
+            name="deadline_window_valid",
         ),
         Index("ix_tasks_user_status", "user_id", "status"),
         Index("ix_tasks_user_deadline", "user_id", "deadline_at"),
@@ -221,12 +233,8 @@ class Habit(TimestampMixin, Base):
     # Потолок target зависит от периода (7 / 31 / 366), см. CheckConstraint ниже.
     target: Mapped[int] = mapped_column(SmallInteger)
     period: Mapped[HabitPeriod] = mapped_column(_enum(HabitPeriod, "habit_period"))
-    color: Mapped[str] = mapped_column(
-        String(7), default="#6C63FF", server_default="#6C63FF"
-    )
-    archived: Mapped[bool] = mapped_column(
-        Boolean, default=False, server_default=text("false")
-    )
+    color: Mapped[str] = mapped_column(String(7), default="#6C63FF", server_default="#6C63FF")
+    archived: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
 
     # lazy="raise": в async-коде запрещаем неявные ленивые загрузки.
     # Нужны checks -> грузим явно (selectinload) в репозитории.
@@ -240,8 +248,7 @@ class Habit(TimestampMixin, Base):
     __table_args__ = (
         CheckConstraint("length(btrim(title)) > 0", name="title_not_blank"),
         CheckConstraint(
-            "target BETWEEN 1 AND "
-            "CASE period WHEN 'week' THEN 7 WHEN 'month' THEN 31 ELSE 366 END",
+            "target BETWEEN 1 AND CASE period WHEN 'week' THEN 7 WHEN 'month' THEN 31 ELSE 366 END",
             name="target_within_period",
         ),
         CheckConstraint("color ~ '^#[0-9A-Fa-f]{6}$'", name="color_hex"),
@@ -262,19 +269,13 @@ class HabitCheck(Base):
     __tablename__ = "habit_checks"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    habit_id: Mapped[int] = mapped_column(
-        ForeignKey("habits.id", ondelete="CASCADE")
-    )
+    habit_id: Mapped[int] = mapped_column(ForeignKey("habits.id", ondelete="CASCADE"))
     checked_on: Mapped[date] = mapped_column(Date)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     habit: Mapped[Habit] = relationship(back_populates="checks", lazy="raise")
 
-    __table_args__ = (
-        UniqueConstraint("habit_id", "checked_on", name="uq_habit_checks_habit_day"),
-    )
+    __table_args__ = (UniqueConstraint("habit_id", "checked_on", name="uq_habit_checks_habit_day"),)
 
 
 # --------------------------------------------------------------------------- #
@@ -302,9 +303,7 @@ class Reflection(TimestampMixin, Base):
     __table_args__ = (
         CheckConstraint("length(body) <= 5000", name="body_max_length"),
         CheckConstraint("mood IS NULL OR mood BETWEEN 1 AND 5", name="mood_range"),
-        CheckConstraint(
-            "kind <> 'topic' OR topic IS NOT NULL", name="topic_required_for_topic"
-        ),
+        CheckConstraint("kind <> 'topic' OR topic IS NOT NULL", name="topic_required_for_topic"),
         Index("ix_reflections_user_date", "user_id", "entry_date"),
         # Не больше одних «итогов дня» в сутки на пользователя
         Index(
@@ -334,16 +333,10 @@ class ReflectionTopic(Base):
         default=TopicSource.STATIC,
         server_default=TopicSource.STATIC.value,
     )
-    is_active: Mapped[bool] = mapped_column(
-        Boolean, default=True, server_default=text("true")
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-    __table_args__ = (
-        CheckConstraint("length(btrim(prompt)) > 0", name="prompt_not_blank"),
-    )
+    __table_args__ = (CheckConstraint("length(btrim(prompt)) > 0", name="prompt_not_blank"),)
 
 
 # --------------------------------------------------------------------------- #
@@ -367,9 +360,7 @@ class NotificationLog(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    kind: Mapped[NotificationKind] = mapped_column(
-        _enum(NotificationKind, "notification_kind")
-    )
+    kind: Mapped[NotificationKind] = mapped_column(_enum(NotificationKind, "notification_kind"))
     for_date: Mapped[date] = mapped_column(Date)
     status: Mapped[NotificationStatus] = mapped_column(
         _enum(NotificationStatus, "notification_status"),
@@ -377,13 +368,9 @@ class NotificationLog(Base):
         server_default=NotificationStatus.PENDING.value,
     )
     error: Mapped[str | None] = mapped_column(String(255))
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (
-        UniqueConstraint(
-            "user_id", "kind", "for_date", name="uq_notification_log_user_kind_date"
-        ),
+        UniqueConstraint("user_id", "kind", "for_date", name="uq_notification_log_user_kind_date"),
     )

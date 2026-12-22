@@ -4,14 +4,18 @@ import logging
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums.parse_mode import ParseMode
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.interval import IntervalTrigger
 
 from backend.bot.handlers import routers
 from backend.bot.middlewares.errors import ErrorMiddleware
 from backend.bot.middlewares.throttling import ThrottlingMiddleware
+from backend.bot.scheduler.jobs import cleanup_notification_log, dispatch_notifications
 from backend.core.config import get_settings
+from backend.core.limits import NOTIFICATION_TICK_SECONDS
 
 
-async def main():
+async def main() -> None:
     logging.basicConfig(
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", level=logging.INFO
     )
@@ -28,8 +32,28 @@ async def main():
         token=get_settings().bot_token.get_secret_value(),
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     ) as bot:
-        await bot.delete_webhook(drop_pending_updates=True)
-        await dp.start_polling(bot)
+        scheduler = AsyncIOScheduler(timezone="UTC")
+        scheduler.add_job(
+            dispatch_notifications,
+            IntervalTrigger(seconds=NOTIFICATION_TICK_SECONDS),
+            args=[bot],
+            id="notification_tick",
+            max_instances=1,
+            coalesce=True,
+        )
+        scheduler.add_job(
+            cleanup_notification_log,
+            IntervalTrigger(hours=24),
+            id="notification_cleanup",
+            max_instances=1,
+            coalesce=True,
+        )
+        scheduler.start()
+        try:
+            await bot.delete_webhook(drop_pending_updates=True)
+            await dp.start_polling(bot)
+        finally:
+            scheduler.shutdown(wait=False)
 
 
 if __name__ == "__main__":

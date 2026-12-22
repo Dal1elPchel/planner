@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     database_url: str
     redis_url: str
     webapp_url: str | None = None
+    cors_origins: list[str] = Field(default_factory=list)
     log_level: str = "INFO"
 
     @field_validator("bot_token")

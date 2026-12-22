@@ -1,15 +1,34 @@
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from slowapi.errors import RateLimitExceeded
 
+from backend.api.limiter import limiter
+from backend.api.middleware import RequestBodyLimitMiddleware
 from backend.api.routers.auth import router as auth_router
+from backend.api.routers.habits import router as habits_router
 from backend.api.routers.me import router as me_router
+from backend.api.routers.reflections import router as reflections_router
+from backend.api.routers.tasks import router as tasks_router
+from backend.core.config import get_settings
 from backend.core.db import get_engine
 from backend.core.errors import Conflict, DomainError, InvalidInput, NotFound, QuotaExceeded
+
+
+def resolve_cors_origins(configured: list[str], webapp_url: str | None) -> list[str]:
+    origins = set(configured)
+    if webapp_url:
+        parsed = urlsplit(webapp_url)
+        if parsed.scheme and parsed.netloc:
+            origins.add(f"{parsed.scheme}://{parsed.netloc}")
+    return sorted(origins)
+
 
 logger = logging.getLogger(__name__)
 DOMAIN_ERROR_STATUS = {
@@ -27,8 +46,36 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Planner API", version="1.0.0", lifespan=lifespan)
+settings = get_settings()
+app.state.limiter = limiter
+
+
+@app.exception_handler(RateLimitExceeded)
+async def handle_rate_limit(_: Request, __: RateLimitExceeded) -> JSONResponse:
+    return JSONResponse(
+        status_code=429,
+        content={"code": "rate_limit_exceeded", "message": "Too many requests"},
+    )
+
+
+app.add_middleware(RequestBodyLimitMiddleware)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=resolve_cors_origins(settings.cors_origins, settings.webapp_url),
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Bypass-Tunnel-Reminder"],
+)
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(me_router, prefix="/api/v1")
+app.include_router(tasks_router, prefix="/api/v1")
+app.include_router(habits_router, prefix="/api/v1")
+app.include_router(reflections_router, prefix="/api/v1")
+
+
+@app.get("/health", include_in_schema=False)
+async def health() -> dict[str, str]:
+    return {"status": "ok"}
 
 
 @app.exception_handler(DomainError)

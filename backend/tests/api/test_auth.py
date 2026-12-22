@@ -134,7 +134,7 @@ async def test_get_and_patch_me_use_authenticated_user(
         patch_response = await client.patch(
             "/api/v1/me",
             headers=headers,
-            json={"timezone": "Europe/Paris", "notifications_enabled": False},
+            json={"timezone": "Europe/Paris", "evening_reminders_enabled": True},
         )
     finally:
         app.dependency_overrides.pop(get_session, None)
@@ -144,4 +144,4 @@ async def test_get_and_patch_me_use_authenticated_user(
     assert get_response.json()["username"] == "before"
     assert patch_response.status_code == 200
     assert patch_response.json()["timezone"] == "Europe/Paris"
-    assert patch_response.json()["notifications_enabled"] is False
+    assert patch_response.json()["evening_reminders_enabled"] is True

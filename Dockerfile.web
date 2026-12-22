@@ -1,0 +1,15 @@
+FROM node:24-alpine AS build
+
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci --legacy-peer-deps
+COPY web ./
+ARG VITE_API_BASE_URL=
+ARG VITE_API_MODE=api
+ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
+ENV VITE_API_MODE=${VITE_API_MODE}
+RUN npm run build
+
+FROM caddy:2-alpine
+COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /web/dist /srv

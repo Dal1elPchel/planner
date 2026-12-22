@@ -14,7 +14,9 @@ class UserSettingsUpdate:
     timezone: str | None = None
     morning_time: time | None = None
     evening_time: time | None = None
-    notifications_enabled: bool | None = None
+    task_reminders_enabled: bool | None = None
+    morning_reminders_enabled: bool | None = None
+    evening_reminders_enabled: bool | None = None
 
 
 class UsersFacade:
@@ -48,6 +50,17 @@ class UsersFacade:
     async def get(self, user_id: int) -> User:
         try:
             user = await self.repository.get_by_id(user_id)
+            if user is None:
+                raise NotFound("User not found")
+            await self.session.commit()
+            return user
+        except Exception:
+            await self.session.rollback()
+            raise
+
+    async def get_by_telegram_id(self, tg_id: int) -> User:
+        try:
+            user = await self.repository.get_by_tg_id(tg_id)
             if user is None:
                 raise NotFound("User not found")
             await self.session.commit()

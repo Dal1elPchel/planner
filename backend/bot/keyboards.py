@@ -1,5 +1,7 @@
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
+from backend.core.models import User
+
 
 def open_planner_keyboard(url: str | None) -> InlineKeyboardMarkup | None:
     if not url:
@@ -14,3 +16,30 @@ def open_planner_keyboard(url: str | None) -> InlineKeyboardMarkup | None:
             ]
         ]
     )
+
+
+def reminders_keyboard(user: User, url: str | None = None) -> InlineKeyboardMarkup:
+    rows: list[list[InlineKeyboardButton]] = []
+    if url:
+        rows.append([InlineKeyboardButton(text="Открыть планировщик", web_app=WebAppInfo(url=url))])
+    rows.extend(
+        [
+            [
+                InlineKeyboardButton(
+                    text=f"{'🔔' if user.task_reminders_enabled else '🔕'} Дедлайны за день",
+                    callback_data="reminders:tasks",
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text=f"{'🔔' if user.morning_reminders_enabled else '🔕'} Утренние",
+                    callback_data="reminders:morning",
+                ),
+                InlineKeyboardButton(
+                    text=f"{'🔔' if user.evening_reminders_enabled else '🔕'} Вечерние",
+                    callback_data="reminders:evening",
+                ),
+            ],
+        ]
+    )
+    return InlineKeyboardMarkup(inline_keyboard=rows)

@@ -113,6 +113,21 @@ async def test_topic_reflection_requires_topic(session, make_user):
     )
 
 
+async def test_free_note_reflection_does_not_require_topic(session, make_user):
+    user = await make_user()
+
+    result = await session.execute(
+        text(
+            "INSERT INTO reflections (user_id, kind, body, entry_date) "
+            "VALUES (:user_id, 'note', 'A free note', :entry_date) "
+            "RETURNING kind, topic"
+        ),
+        {"user_id": user.id, "entry_date": date(2026, 1, 1)},
+    )
+
+    assert result.one() == ("note", None)
+
+
 async def test_only_one_daily_review_per_day(session, make_user):
     user = await make_user()
     values = {

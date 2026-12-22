@@ -6,7 +6,7 @@ from aiogram.methods import SendMessage
 from aiogram.types import InlineKeyboardMarkup
 
 from backend.bot import keyboards
-from backend.bot.handlers import catch_all_router, routers, start_router
+from backend.bot.handlers import catch_all_router, reminders_router, routers, start_router
 from backend.bot.handlers import start_handler as start_handler_module
 from backend.bot.middlewares.errors import ErrorMiddleware
 from backend.bot.middlewares.throttling import ThrottlingMiddleware
@@ -15,7 +15,7 @@ from backend.core.repositories.users import UsersRepository
 
 
 def test_start_router_precedes_catch_all_router():
-    assert routers == (start_router, catch_all_router)
+    assert routers == (start_router, reminders_router, catch_all_router)
 
 
 def test_webapp_keyboard_requires_configured_url():

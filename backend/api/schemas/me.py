@@ -9,7 +9,9 @@ class MeUpdateRequest(BaseModel):
     timezone: str | None = Field(default=None, min_length=1, max_length=64)
     morning_time: time | None = None
     evening_time: time | None = None
-    notifications_enabled: bool | None = None
+    task_reminders_enabled: bool | None = None
+    morning_reminders_enabled: bool | None = None
+    evening_reminders_enabled: bool | None = None
 
 
 class MeResponse(BaseModel):
@@ -23,6 +25,8 @@ class MeResponse(BaseModel):
     timezone: str
     morning_time: time
     evening_time: time
-    notifications_enabled: bool
+    task_reminders_enabled: bool
+    morning_reminders_enabled: bool
+    evening_reminders_enabled: bool
     created_at: datetime
     updated_at: datetime

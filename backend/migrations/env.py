@@ -7,6 +7,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from backend.core.config import get_settings
+from backend.core.db import make_async_database_url
 from backend.core.models import Base
 
 # this is the Alembic Config object, which provides
@@ -23,7 +24,9 @@ if config.config_file_name is not None:
 # from myapp import mymodel
 # target_metadata = mymodel.Base.metadata
 target_metadata = Base.metadata
-database_url = config.get_main_option("sqlalchemy.url") or get_settings().database_url
+database_url = make_async_database_url(
+    config.get_main_option("sqlalchemy.url") or get_settings().database_url
+)
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:

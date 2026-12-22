@@ -103,11 +103,16 @@ async def test_partial_settings_update_changes_only_provided_fields(session):
 
     updated = await facade.update_settings(
         user.id,
-        UserSettingsUpdate(morning_time=time(7, 30), notifications_enabled=False),
+        UserSettingsUpdate(
+            morning_time=time(7, 30),
+            morning_reminders_enabled=True,
+            task_reminders_enabled=False,
+        ),
     )
 
     assert updated.morning_time == time(7, 30)
-    assert updated.notifications_enabled is False
+    assert updated.morning_reminders_enabled is True
+    assert updated.task_reminders_enabled is False
     assert updated.timezone == "UTC"
     assert updated.evening_time == time(21, 0)
 

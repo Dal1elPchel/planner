@@ -1,0 +1,13 @@
+.env
+.venv
+venv
+__pycache__
+*.py[cod]
+.git
+.pytest_cache
+.ruff_cache
+web/node_modules
+web/dist
+backups
+
+web/.env.*.local
