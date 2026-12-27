@@ -28,3 +28,29 @@ Broadcast progress commits together with the delivery result. A cancelled transa
 recipient eligible. A crash after Telegram accepts a message but before commit can cause a repeat.
 A timeout with an ambiguous outcome is counted as a failure, without an automatic resend. Explicit
 Telegram flood limits pause both jobs. Scheduled reminders have a ten-minute catch-up window.
+
+## Task deadlines and external checks
+
+Revision 6aec0dd51022 adds task_reminders only. A task is selected when active, due within
+the last ten minutes and enabled by the recipient. The five-second worker uses deadline_at
+for both single deadlines and interval starts. It rechecks eligibility and commits a unique
+reservation before Telegram delivery. Explicit Telegram throttling releases the reservation.
+An uncertain timeout or a crash after reservation can leave a failed or pending entry without a
+resend. This favors avoiding duplicates. Delivery is best effort. Moving the deadline changes
+the key. Deleting the task cascades to its own reminder history.
+
+For an isolated load check set PLANNER_LOAD_TEST=1 and run pytest on
+backend/tests/facades/test_deadline_load.py. Delivery latency is measured from dispatch start
+with a simulated 50 ms Telegram response, excluding scheduler wait and actual network time.
+
+Install the updated planner-monitor.sh after the bot upgrade. The host writes a 210-second
+Redis heartbeat only after successful checks including both scheduler timestamps. The public
+/health/ready returns 503 for stale or missing checks. The independent GitHub workflow probes
+every ten minutes with retries and can be dispatched manually. GitHub scheduling can be delayed.
+Check the account's Actions notification preferences and scheduled workflow status periodically.
+
+The Windows task Planner-Owner-Watch runs an isolated local copy of backend/owner_watch.py
+every two minutes under the logged-in operator. Arguments are the existing local dotenv path
+and the infrastructure operator Telegram ID. No bot token goes to hosted CI. Three consecutive
+failed probes trigger a single Telegram alert and recovery triggers a second message. The PC must
+be online with a valid local bot token. Update the local operator destination separately on handoff.

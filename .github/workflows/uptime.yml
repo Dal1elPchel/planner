@@ -1,0 +1,23 @@
+name: Planner availability
+on:
+  schedule:
+    - cron: "4,14,24,34,44,54 * * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  public-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check public endpoint and recent VPS heartbeat
+        run: |
+          for attempt in 1 2 3; do
+            if curl --max-time 12 --fail --silent --show-error \
+                https://48-102-170-123.sslip.io/health/ready |
+                python3 -c 'import json,sys; sys.exit(json.load(sys.stdin) != {"status":"ok"})'; then
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::Planner unavailable or service heartbeat missing"
+          exit 1

@@ -8,6 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 
 from backend.api.deps import CurrentUserId, SessionDep
 from backend.api.middleware import RequestBodyLimitMiddleware
@@ -94,6 +95,18 @@ for planner_router in (tasks_router, habits_router, reflections_router):
 
 @app.get("/health", include_in_schema=False)
 async def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.get("/health/ready", include_in_schema=False)
+async def ready(request: Request) -> dict[str, str]:
+    """Publish only a fresh successful host check, without internal diagnostics."""
+    try:
+        healthy = await request.app.state.redis.get("planner:monitor:ready") == b"ok"
+    except RedisError:
+        healthy = False
+    if not healthy:
+        raise HTTPException(503, "Unavailable")
     return {"status": "ok"}
 
 
