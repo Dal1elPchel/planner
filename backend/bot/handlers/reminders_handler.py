@@ -8,7 +8,7 @@ from backend.core.facades.users import UsersFacade
 router = Router(name="reminders")
 
 SETTINGS_FIELDS = {
-    "tasks": ("task_reminders_enabled", "напоминания за день до дедлайна задач, в 18:00"),
+    "tasks": ("task_reminders_enabled", "напоминания в момент дедлайна или начала периода задачи"),
     "morning": ("morning_reminders_enabled", "утренние напоминания"),
     "evening": ("evening_reminders_enabled", "вечерние итоги"),
 }

@@ -4,11 +4,14 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.core.limits import DEADLINE_BATCH_SIZE
 from backend.core.models import (
     NotificationKind,
     NotificationLog,
     NotificationStatus,
+    PlannerState,
     Task,
+    TaskReminder,
     TaskStatus,
     User,
 )
@@ -29,8 +32,7 @@ class NotificationsRepository:
                         User.id > after,
                         User.is_active.is_(True),
                         (
-                            User.task_reminders_enabled.is_(True)
-                            | User.morning_reminders_enabled.is_(True)
+                            User.morning_reminders_enabled.is_(True)
                             | User.evening_reminders_enabled.is_(True)
                         ),
                     )
@@ -110,3 +112,73 @@ class NotificationsRepository:
             delete(NotificationLog).where(NotificationLog.for_date < before)
         )
         return int(result.rowcount or 0)
+
+    @staticmethod
+    def _eligible(start: datetime, now: datetime):
+        return (
+            select(Task, User)
+            .join(User, User.id == Task.user_id)
+            .where(
+                Task.status == TaskStatus.ACTIVE,
+                Task.deadline_at > start,
+                Task.deadline_at <= now,
+                User.is_active,
+                User.task_reminders_enabled,
+                ~select(PlannerState.id).where(PlannerState.notice.is_not(None)).exists(),
+                ~select(TaskReminder.task_id)
+                .where(
+                    TaskReminder.task_id == Task.id, TaskReminder.deadline_at == Task.deadline_at
+                )
+                .exists(),
+            )
+        )
+
+    async def candidates(self, start: datetime, now: datetime) -> list[tuple[int, int, datetime]]:
+        # Bound each chat's share of a tick so a backlog cannot monopolize the worker.
+        rank = func.row_number().over(
+            partition_by=Task.user_id, order_by=(Task.deadline_at, Task.id)
+        )
+        due = (
+            self._eligible(start, now)
+            .with_only_columns(Task.id, Task.user_id, Task.deadline_at, rank.label("position"))
+            .subquery()
+        )
+        stmt = (
+            select(due.c.id, due.c.user_id, due.c.deadline_at)
+            .where(due.c.position <= 4)
+            .order_by(due.c.position, due.c.deadline_at, due.c.id)
+            .limit(DEADLINE_BATCH_SIZE)
+        )
+        return [(task_id, uid, at) for task_id, uid, at in await self.session.execute(stmt)]
+
+    async def reserve(
+        self, task_id: int, at: datetime, start: datetime, now: datetime
+    ) -> tuple[Task, User] | None:
+        stmt = (
+            self._eligible(start, now)
+            .where(Task.id == task_id, Task.deadline_at == at)
+            .with_for_update(of=Task, skip_locked=True)
+            .execution_options(populate_existing=True)
+        )
+        row = (await self.session.execute(stmt)).one_or_none()
+        if row is None:
+            return None
+        reserved = await self.session.scalar(
+            insert(TaskReminder)
+            .values(task_id=task_id, deadline_at=at)
+            .on_conflict_do_nothing()
+            .returning(TaskReminder.task_id)
+        )
+        return (row[0], row[1]) if reserved else None
+
+    async def complete_task(
+        self, task_id: int, at: datetime, status: NotificationStatus, retry: bool
+    ) -> None:
+        filters = (
+            TaskReminder.task_id == task_id,
+            TaskReminder.deadline_at == at,
+            TaskReminder.outcome == "pending",
+        )
+        # Telegram explicitly rejected a throttled request. Only then allow a new reservation.
+        stmt = delete(TaskReminder) if retry else update(TaskReminder).values(outcome=status.value)
+        await self.session.execute(stmt.where(*filters))

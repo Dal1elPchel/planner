@@ -46,3 +46,25 @@ class NotificationsFacade:
                 today - timedelta(days=NOTIFICATION_LOG_RETENTION_DAYS)
             )
             return count
+
+    async def deadlines(self, now: datetime) -> list[tuple[int, int, datetime]]:
+        async with transaction(self.session):
+            return await self.repository.candidates(now - timedelta(minutes=10), now)
+
+    async def reserve_task(
+        self, task_id: int, at: datetime, now: datetime
+    ) -> tuple[int, str, str] | None:
+        async with transaction(self.session):
+            row = await self.repository.reserve(task_id, at, now - timedelta(minutes=10), now)
+            if row is None:
+                return None
+            task, user = row
+            local = at.astimezone(ZoneInfo(user.timezone))
+            label = "Начало" if task.deadline_end_at else "Дедлайн"
+            return user.tg_id, task.title, f"{label} · {local:%d.%m, %H:%M}"
+
+    async def finish_task(
+        self, task_id: int, at: datetime, status: NotificationStatus, *, retry: bool = False
+    ) -> None:
+        async with transaction(self.session):
+            await self.repository.complete_task(task_id, at, status, retry)
