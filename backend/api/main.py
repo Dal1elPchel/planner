@@ -1,17 +1,19 @@
-import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from urllib.parse import urlsplit
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeout
+from starlette.exceptions import HTTPException
 
 from backend.api.deps import CurrentUserId, SessionDep
-from backend.api.middleware import RequestBodyLimitMiddleware
+from backend.api.middleware import RequestBodyLimitMiddleware, RequestLogMiddleware
 from backend.api.routers.admin import router as admin_router
 from backend.api.routers.auth import router as auth_router
 from backend.api.routers.habits import router as habits_router
@@ -43,7 +45,6 @@ def resolve_cors_origins(configured: list[str], webapp_url: str | None) -> list[
     return sorted(origins)
 
 
-logger = logging.getLogger(__name__)
 DOMAIN_ERROR_STATUS = {
     RateLimited: 429,
     Frozen: 503,
@@ -77,9 +78,11 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=resolve_cors_origins(settings.cors_origins, settings.webapp_url),
     allow_credentials=True,
+    expose_headers=["X-Request-ID", "Retry-After"],
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "Bypass-Tunnel-Reminder"],
 )
+app.add_middleware(RequestLogMiddleware)
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(me_router, prefix="/api/v1")
 app.include_router(admin_router, prefix="/api/v1")
@@ -135,18 +138,52 @@ async def handle_http_error(_: Request, error: HTTPException) -> JSONResponse:
 
 
 @app.exception_handler(RequestValidationError)
-async def handle_validation_error(_: Request, __: RequestValidationError) -> JSONResponse:
+async def handle_validation_error(_: Request, error: RequestValidationError) -> JSONResponse:
+    # Field names and values can come from the client. Only return known messages.
+    first = next(iter(error.errors()), {})
+    location = first.get("loc", ())
+    field = location[-1] if location else None
+    message = {
+        "title": "Проверьте название.",
+        "deadline_at": "Укажите дату и время начала с часовым поясом.",
+        "deadline_end_at": "Укажите дату и время окончания с часовым поясом.",
+        "target": "Цель привычки должна быть целым положительным числом.",
+        "period": "Выберите период привычки.",
+        "mood": "Укажите настроение целым числом от 1 до 5.",
+        "entry_date": "Проверьте дату записи.",
+        "morning_time": "Укажите местное время утреннего напоминания.",
+        "evening_time": "Укажите местное время вечернего напоминания.",
+    }.get(field, "Проверьте заполненные поля.")
+    if first.get("type") == "json_invalid":
+        message = "Не удалось прочитать данные запроса."
     return JSONResponse(
         status_code=422,
-        content={"code": "invalid_input", "message": "Request validation failed"},
+        content={"code": "invalid_input", "message": message},
+    )
+
+
+@app.exception_handler(OperationalError)
+@app.exception_handler(PoolTimeout)
+@app.exception_handler(ConnectionError)
+async def unavailable(request: Request, error: Exception) -> JSONResponse:
+    request.state.error_type = type(error).__name__
+    return JSONResponse(
+        status_code=503,
+        headers={"Retry-After": "5"},
+        content={
+            "code": "service_unavailable",
+            "message": "Сервис временно недоступен. Повторите попытку через несколько секунд.",
+        },
     )
 
 
 @app.exception_handler(Exception)
 async def handle_unexpected_error(request: Request, error: Exception) -> JSONResponse:
-    route = getattr(request.scope.get("route"), "path", "unknown")
-    logger.error("Unhandled API exception route=%s (%s)", route, type(error).__name__)
     return JSONResponse(
         status_code=500,
-        content={"code": "internal_error", "message": "Internal server error"},
+        headers={"X-Request-ID": request.state.request_id},
+        content={
+            "code": "internal_error",
+            "message": "Внутренняя ошибка сервера. Повторите попытку позже.",
+        },
     )

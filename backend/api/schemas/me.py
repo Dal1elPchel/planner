@@ -1,17 +1,24 @@
 from datetime import datetime, time
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from backend.api.schemas.common import PatchModel
 
 
-class MeUpdateRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
+class MeUpdateRequest(PatchModel):
     timezone: str | None = Field(default=None, min_length=1, max_length=64)
     morning_time: time | None = None
     evening_time: time | None = None
-    task_reminders_enabled: bool | None = None
-    morning_reminders_enabled: bool | None = None
-    evening_reminders_enabled: bool | None = None
+    task_reminders_enabled: bool | None = Field(default=None, strict=True)
+    morning_reminders_enabled: bool | None = Field(default=None, strict=True)
+    evening_reminders_enabled: bool | None = Field(default=None, strict=True)
+
+    @field_validator("morning_time", "evening_time")
+    @classmethod
+    def local_clock(cls, value: time | None) -> time | None:
+        if value is not None and value.tzinfo is not None:
+            raise ValueError("Use local clock time")
+        return value
 
 
 class MeResponse(BaseModel):

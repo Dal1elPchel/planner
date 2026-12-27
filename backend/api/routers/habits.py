@@ -16,7 +16,7 @@ from backend.core.facades.habits import HabitsFacade
 from backend.core.limits import PAGE_SIZE_DEFAULT, PAGE_SIZE_MAX
 
 router = APIRouter(prefix="/habits", tags=["habits"])
-HabitId = Annotated[int, Path(ge=1)]
+HabitId = Annotated[int, Path(ge=1, le=2**31 - 1)]
 
 
 @router.get("", response_model=HabitListResponse)
@@ -26,7 +26,7 @@ async def list_habits(
     on: date | None = None,
     include_archived: bool = False,
     limit: Annotated[int, Query(ge=1, le=PAGE_SIZE_MAX)] = PAGE_SIZE_DEFAULT,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: Annotated[int, Query(ge=0, le=2**31 - 1)] = 0,
 ) -> HabitListResponse:
     rows = await HabitsFacade(session).list(
         user_id, on=on, include_archived=include_archived, limit=limit, offset=offset
