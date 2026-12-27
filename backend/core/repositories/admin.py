@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.models import Admin, Broadcast, PlannerState, User
@@ -51,13 +51,14 @@ class AdminRepository:
     async def latest(self) -> Broadcast | None:
         return await self.db.scalar(select(Broadcast).order_by(Broadcast.id.desc()).limit(1))
 
-    async def pending(self) -> Broadcast | None:
+    async def pending(self, *, skip_locked: bool = False) -> Broadcast | None:
         return await self.db.scalar(
             select(Broadcast)
             .where(~Broadcast.finished)
             .order_by(Broadcast.id)
             .limit(1)
-            .with_for_update(skip_locked=True)
+            .with_for_update(skip_locked=skip_locked)
+            .execution_options(populate_existing=True)
         )
 
     async def recipient(self, job: Broadcast) -> User | None:
@@ -71,13 +72,6 @@ class AdminRepository:
             )
             .order_by(User.id)
             .limit(1)
-        )
-
-    async def record(self, job_id: int, success: bool) -> None:
-        await self.db.execute(
-            update(Broadcast)
-            .where(Broadcast.id == job_id)
-            .values(sent=Broadcast.sent + int(success), failed=Broadcast.failed + int(not success))
         )
 
     async def existing(self, key: str) -> Broadcast | None:

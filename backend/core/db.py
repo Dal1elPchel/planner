@@ -36,3 +36,14 @@ def get_sessionmaker() -> async_sessionmaker[AsyncSession]:
 async def session_scope() -> AsyncIterator[AsyncSession]:
     async with get_sessionmaker()() as session:
         yield session
+
+
+@asynccontextmanager
+async def transaction(session: AsyncSession) -> AsyncIterator[None]:
+    """Complete a facade call, including an implicit transaction started by a prior read."""
+    try:
+        yield
+        await session.commit()
+    except BaseException:
+        await session.rollback()
+        raise

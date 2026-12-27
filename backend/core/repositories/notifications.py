@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -18,11 +18,15 @@ class NotificationsRepository:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    async def enabled_users(self) -> list[User]:
+    async def enabled_users(self, after: int = 0) -> list[User]:
         return list(
             (
                 await self.session.scalars(
-                    select(User).where(
+                    select(User)
+                    .order_by(User.id)
+                    .limit(100)
+                    .where(
+                        User.id > after,
                         User.is_active.is_(True),
                         (
                             User.task_reminders_enabled.is_(True)
@@ -38,12 +42,25 @@ class NotificationsRepository:
         stmt = (
             insert(NotificationLog)
             .values(user_id=user_id, kind=kind, for_date=day, status=NotificationStatus.PENDING)
-            .on_conflict_do_nothing(
+            .on_conflict_do_update(
+                set_={
+                    "created_at": func.now(),
+                    "status": NotificationStatus.PENDING,
+                    "error": None,
+                },
+                where=(
+                    (NotificationLog.status == NotificationStatus.PENDING)
+                    & (NotificationLog.created_at < func.now() - timedelta(minutes=2))
+                )
+                | (
+                    (NotificationLog.status == NotificationStatus.FAILED)
+                    & (NotificationLog.error == "TelegramRetryAfter")
+                ),
                 index_elements=[
                     NotificationLog.user_id,
                     NotificationLog.kind,
                     NotificationLog.for_date,
-                ]
+                ],
             )
             .returning(NotificationLog.id)
         )
@@ -63,6 +80,7 @@ class NotificationsRepository:
         await self.session.execute(
             update(NotificationLog)
             .where(
+                NotificationLog.status == NotificationStatus.PENDING,
                 NotificationLog.user_id == user_id,
                 NotificationLog.kind == kind,
                 NotificationLog.for_date == day,
@@ -81,7 +99,8 @@ class NotificationsRepository:
                         Task.deadline_at >= start,
                         Task.deadline_at < end,
                     )
-                    .order_by(Task.deadline_at)
+                    .order_by(Task.deadline_at, Task.id)
+                    .limit(10)
                 )
             ).all()
         )
