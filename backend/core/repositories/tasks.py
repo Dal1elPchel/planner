@@ -64,10 +64,13 @@ class TasksRepository:
         )
         return list(result.all()), int(total or 0)
 
-    async def get_for_user(self, user_id: int, task_id: int) -> Task | None:
-        result = await self.session.scalars(
-            select(Task).where(Task.user_id == user_id, Task.id == task_id)
-        )
+    async def get_for_user(
+        self, user_id: int, task_id: int, *, for_update: bool = False
+    ) -> Task | None:
+        stmt = select(Task).where(Task.user_id == user_id, Task.id == task_id)
+        if for_update:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
+        result = await self.session.scalars(stmt)
         return result.one_or_none()
 
     async def create(

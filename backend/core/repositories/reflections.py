@@ -42,10 +42,15 @@ class ReflectionsRepository:
         )
         return list(rows.all()), total
 
-    async def get_for_user(self, user_id: int, reflection_id: int) -> Reflection | None:
-        return await self.session.scalar(
-            select(Reflection).where(Reflection.user_id == user_id, Reflection.id == reflection_id)
+    async def get_for_user(
+        self, user_id: int, reflection_id: int, *, for_update: bool = False
+    ) -> Reflection | None:
+        stmt = select(Reflection).where(
+            Reflection.user_id == user_id, Reflection.id == reflection_id
         )
+        if for_update:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
+        return await self.session.scalar(stmt)
 
     async def create(self, user_id: int, **values: object) -> Reflection:
         item = Reflection(user_id=user_id, **values)

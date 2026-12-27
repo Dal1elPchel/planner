@@ -103,7 +103,7 @@ class ReflectionsFacade:
             allowed = {"kind", "topic", "body", "mood", "entry_date"}
             if not changes or changes.keys() - allowed:
                 raise InvalidInput("Invalid reflection fields")
-            item = await self.repository.get_for_user(user_id, reflection_id)
+            item = await self.repository.get_for_user(user_id, reflection_id, for_update=True)
             if item is None:
                 raise NotFound("Reflection not found")
             values = dict(changes)

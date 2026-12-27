@@ -2,6 +2,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.core.db import transaction
 from backend.core.errors import InvalidInput, NotFound, QuotaExceeded
 from backend.core.limits import (
     MAX_ACTIVE_TASKS,
@@ -38,7 +39,7 @@ class TasksFacade:
         limit: int = PAGE_SIZE_DEFAULT,
         offset: int = 0,
     ) -> tuple[list[Task], int]:
-        try:
+        async with transaction(self.session):
             self._validate_user_id(user_id)
             self._validate_pagination(limit, offset)
             self._validate_deadline_range(deadline_from, deadline_to)
@@ -50,23 +51,15 @@ class TasksFacade:
                 limit=limit,
                 offset=offset,
             )
-            await self.session.commit()
             return result
-        except Exception:
-            await self.session.rollback()
-            raise
 
     async def get(self, user_id: int, task_id: int) -> Task:
-        try:
+        async with transaction(self.session):
             self._validate_ids(user_id, task_id)
             task = await self.repository.get_for_user(user_id, task_id)
             if task is None:
                 raise NotFound("Task not found")
-            await self.session.commit()
             return task
-        except Exception:
-            await self.session.rollback()
-            raise
 
     async def create(
         self,
@@ -78,7 +71,7 @@ class TasksFacade:
         deadline_at: datetime | None = None,
         deadline_end_at: datetime | None = None,
     ) -> Task:
-        try:
+        async with transaction(self.session):
             self._validate_user_id(user_id)
             title = self._validate_title(title)
             description = self._validate_description(description)
@@ -100,11 +93,7 @@ class TasksFacade:
                 deadline_at=deadline_at,
                 deadline_end_at=deadline_end_at,
             )
-            await self.session.commit()
             return task
-        except Exception:
-            await self.session.rollback()
-            raise
 
     async def update(
         self,
@@ -112,7 +101,7 @@ class TasksFacade:
         task_id: int,
         changes: dict[str, object],
     ) -> Task:
-        try:
+        async with transaction(self.session):
             self._validate_ids(user_id, task_id)
             if not changes:
                 raise InvalidInput("At least one field must be provided")
@@ -120,7 +109,9 @@ class TasksFacade:
             if unknown_fields:
                 raise InvalidInput("Unknown task field")
 
-            task = await self.repository.get_for_user(user_id, task_id)
+            if not await self.repository.lock_user(user_id):
+                raise NotFound("User not found")
+            task = await self.repository.get_for_user(user_id, task_id, for_update=True)
             if task is None:
                 raise NotFound("Task not found")
 
@@ -147,8 +138,6 @@ class TasksFacade:
                 new_status = self._validate_status(values["status"])
                 values["status"] = new_status
             if new_status == TaskStatus.ACTIVE and task.status != TaskStatus.ACTIVE:
-                if not await self.repository.lock_user(user_id):
-                    raise NotFound("User not found")
                 if await self.repository.count_active(user_id) >= MAX_ACTIVE_TASKS:
                     raise QuotaExceeded("Active task limit reached")
             if new_status == TaskStatus.DONE and task.status != TaskStatus.DONE:
@@ -159,21 +148,13 @@ class TasksFacade:
             updated = await self.repository.update_for_user(user_id, task_id, values)
             if updated is None:
                 raise NotFound("Task not found")
-            await self.session.commit()
             return updated
-        except Exception:
-            await self.session.rollback()
-            raise
 
     async def delete(self, user_id: int, task_id: int) -> None:
-        try:
+        async with transaction(self.session):
             self._validate_ids(user_id, task_id)
             if not await self.repository.delete_for_user(user_id, task_id):
                 raise NotFound("Task not found")
-            await self.session.commit()
-        except Exception:
-            await self.session.rollback()
-            raise
 
     @staticmethod
     def _validate_user_id(user_id: int) -> None:

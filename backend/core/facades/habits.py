@@ -1,10 +1,11 @@
 import re
 from calendar import monthrange
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.core.db import transaction
 from backend.core.errors import InvalidInput, NotFound, QuotaExceeded
 from backend.core.limits import (
     HABIT_CHECK_MAX_AGE_DAYS,
@@ -32,7 +33,7 @@ class HabitsFacade:
         limit: int = PAGE_SIZE_DEFAULT,
         offset: int = 0,
     ) -> list[dict[str, object]]:
-        try:
+        async with transaction(self.session):
             self._pagination(limit, offset)
             user = await self.users.get_by_id(user_id)
             if user is None:
@@ -62,7 +63,6 @@ class HabitsFacade:
                     by_habit[check.habit_id].append(check.checked_on)
                 if month_start <= check.checked_on <= month_end:
                     month_by_habit[check.habit_id].append(check.checked_on)
-            await self.session.commit()
             return [
                 {
                     "habit": h,
@@ -73,14 +73,11 @@ class HabitsFacade:
                 }
                 for i, h in enumerate(habits)
             ]
-        except Exception:
-            await self.session.rollback()
-            raise
 
     async def create(
         self, user_id: int, *, title: str, target: int, period: HabitPeriod, color: str = "#6C63FF"
     ) -> Habit:
-        try:
+        async with transaction(self.session):
             title = self._title(title)
             period = HabitPeriod(period)
             self._validate_target(target, period)
@@ -92,18 +89,16 @@ class HabitsFacade:
             item = await self.repository.create(
                 user_id, title=title, target=target, period=period, color=color
             )
-            await self.session.commit()
             return item
-        except Exception:
-            await self.session.rollback()
-            raise
 
     async def update(self, user_id: int, habit_id: int, changes: dict[str, object]) -> Habit:
-        try:
+        async with transaction(self.session):
             allowed = {"title", "target", "period", "color", "archived"}
             if not changes or changes.keys() - allowed:
                 raise InvalidInput("Invalid habit fields")
-            item = await self.repository.get_for_user(user_id, habit_id)
+            if not await self.repository.lock_user(user_id):
+                raise NotFound("User not found")
+            item = await self.repository.get_for_user(user_id, habit_id, for_update=True)
             if item is None:
                 raise NotFound("Habit not found")
             values = dict(changes)
@@ -117,37 +112,27 @@ class HabitsFacade:
             if "color" in values:
                 values["color"] = self._color(values["color"])
             if values.get("archived") is False and item.archived:
-                if not await self.repository.lock_user(user_id):
-                    raise NotFound("User not found")
                 if await self.repository.count_active(user_id) >= MAX_ACTIVE_HABITS:
                     raise QuotaExceeded("Active habit limit reached")
             updated = await self.repository.update(user_id, habit_id, values)
             if updated is None:
                 raise NotFound("Habit not found")
-            await self.session.commit()
             return updated
-        except Exception:
-            await self.session.rollback()
-            raise
 
     async def delete(self, user_id: int, habit_id: int) -> None:
-        try:
+        async with transaction(self.session):
             if not await self.repository.delete(user_id, habit_id):
                 raise NotFound("Habit not found")
-            await self.session.commit()
-        except Exception:
-            await self.session.rollback()
-            raise
 
     async def set_check(
         self, user_id: int, habit_id: int, checked_on: date, *, checked: bool
     ) -> None:
-        try:
-            item = await self.repository.get_for_user(user_id, habit_id)
+        async with transaction(self.session):
+            item = await self.repository.get_for_user(user_id, habit_id, for_update=True)
             if item is None:
                 raise NotFound("Habit not found")
             user = await self.users.get_by_id(user_id)
-            local_today = __import__("datetime").datetime.now(ZoneInfo(user.timezone)).date()
+            local_today = datetime.now(ZoneInfo(user.timezone)).date()
             if checked_on > local_today or checked_on < local_today - timedelta(
                 days=HABIT_CHECK_MAX_AGE_DAYS
             ):
@@ -156,10 +141,6 @@ class HabitsFacade:
                 await self.repository.set_check(habit_id, checked_on)
             else:
                 await self.repository.remove_check(habit_id, checked_on)
-            await self.session.commit()
-        except Exception:
-            await self.session.rollback()
-            raise
 
     @staticmethod
     def _window(period: HabitPeriod, on: date) -> tuple[date, date]:

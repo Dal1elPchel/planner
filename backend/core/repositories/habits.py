@@ -37,10 +37,13 @@ class HabitsRepository:
             (await self.session.scalars(stmt.order_by(Habit.id).limit(limit).offset(offset))).all()
         )
 
-    async def get_for_user(self, user_id: int, habit_id: int) -> Habit | None:
-        return await self.session.scalar(
-            select(Habit).where(Habit.id == habit_id, Habit.user_id == user_id)
-        )
+    async def get_for_user(
+        self, user_id: int, habit_id: int, *, for_update: bool = False
+    ) -> Habit | None:
+        stmt = select(Habit).where(Habit.id == habit_id, Habit.user_id == user_id)
+        if for_update:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
+        return await self.session.scalar(stmt)
 
     async def checks_for(self, habit_ids: list[int], start: date, end: date) -> list[HabitCheck]:
         if not habit_ids:
