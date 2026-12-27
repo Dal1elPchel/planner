@@ -37,6 +37,9 @@ jobs:
           python-version: "3.13"
       - run: python -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt
       - run: ruff check . && ruff format --check .
+      - run: python -m backend.api.export_openapi && git diff --exit-code -- docs/openapi.json
       - run: python -m pytest -q
+        env:
+          PLANNER_LOAD_TEST: "1"
       - run: python -m alembic -c backend/alembic.ini upgrade head
       - run: python -m alembic -c backend/alembic.ini check
