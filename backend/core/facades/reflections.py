@@ -1,9 +1,12 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.core.db import transaction
 from backend.core.errors import Conflict, InvalidInput, NotFound, QuotaExceeded
 from backend.core.limits import (
     MAX_REFLECTIONS,
@@ -24,6 +27,18 @@ STATIC_TOPICS = [
 ]
 
 
+@asynccontextmanager
+async def reflection_write(session: AsyncSession) -> AsyncIterator[None]:
+    try:
+        async with transaction(session):
+            yield
+    except IntegrityError as exc:
+        cause = exc.orig.__cause__
+        if getattr(cause, "constraint_name", None) != "uq_reflections_daily_review_per_day":
+            raise
+        raise Conflict("A daily review already exists for this date") from exc
+
+
 class ReflectionsFacade:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
@@ -38,28 +53,20 @@ class ReflectionsFacade:
         limit: int = PAGE_SIZE_DEFAULT,
         offset: int = 0,
     ) -> tuple[list[Reflection], int]:
-        try:
+        async with transaction(self.session):
             if not 1 <= limit <= PAGE_SIZE_MAX or offset < 0:
                 raise InvalidInput("Invalid pagination")
             result = await self.repository.list_for_user(
                 user_id, kind=kind, limit=limit, offset=offset
             )
-            await self.session.commit()
             return result
-        except Exception:
-            await self.session.rollback()
-            raise
 
     async def get(self, user_id: int, reflection_id: int) -> Reflection:
-        try:
+        async with transaction(self.session):
             item = await self.repository.get_for_user(user_id, reflection_id)
             if item is None:
                 raise NotFound("Reflection not found")
-            await self.session.commit()
             return item
-        except Exception:
-            await self.session.rollback()
-            raise
 
     async def create(
         self,
@@ -71,35 +78,26 @@ class ReflectionsFacade:
         mood: int | None = None,
         entry_date: date | None = None,
     ) -> Reflection:
-        try:
-            user = await self.users.get_by_id(user_id)
+        async with reflection_write(self.session):
+            user = await self.users.get_by_id(user_id, for_update=True)
             if user is None:
                 raise NotFound("User not found")
-            kind = ReflectionKind(kind)
+            kind = self._kind(kind)
             body = self._body(body)
             topic = self._topic(topic)
             self._validate_fields(kind, topic, mood)
-            if not await self.repository.lock_user(user_id):
-                raise NotFound("User not found")
             if await self.repository.count_for_user(user_id) >= MAX_REFLECTIONS:
                 raise QuotaExceeded("Reflection limit reached")
             when = entry_date or datetime.now(ZoneInfo(user.timezone)).date()
             item = await self.repository.create(
                 user_id, kind=kind, topic=topic, body=body, mood=mood, entry_date=when
             )
-            await self.session.commit()
             return item
-        except IntegrityError as exc:
-            await self.session.rollback()
-            raise Conflict("A daily review already exists for this date") from exc
-        except Exception:
-            await self.session.rollback()
-            raise
 
     async def update(
         self, user_id: int, reflection_id: int, changes: dict[str, object]
     ) -> Reflection:
-        try:
+        async with reflection_write(self.session):
             allowed = {"kind", "topic", "body", "mood", "entry_date"}
             if not changes or changes.keys() - allowed:
                 raise InvalidInput("Invalid reflection fields")
@@ -107,7 +105,9 @@ class ReflectionsFacade:
             if item is None:
                 raise NotFound("Reflection not found")
             values = dict(changes)
-            kind = ReflectionKind(values.get("kind", item.kind))
+            if "entry_date" in values and not isinstance(values["entry_date"], date):
+                raise InvalidInput("Invalid entry date")
+            kind = self._kind(values.get("kind", item.kind))
             topic = self._topic(values.get("topic", item.topic))
             mood = values.get("mood", item.mood)
             self._validate_fields(kind, topic, mood)
@@ -120,35 +120,27 @@ class ReflectionsFacade:
             updated = await self.repository.update(user_id, reflection_id, values)
             if updated is None:
                 raise NotFound("Reflection not found")
-            await self.session.commit()
             return updated
-        except IntegrityError as exc:
-            await self.session.rollback()
-            raise Conflict("A daily review already exists for this date") from exc
-        except Exception:
-            await self.session.rollback()
-            raise
 
     async def delete(self, user_id: int, reflection_id: int) -> None:
-        try:
+        async with transaction(self.session):
             if not await self.repository.delete(user_id, reflection_id):
                 raise NotFound("Reflection not found")
-            await self.session.commit()
-        except Exception:
-            await self.session.rollback()
-            raise
 
     async def random_topic(self) -> str:
-        try:
+        async with transaction(self.session):
             topic = await self.repository.random_topic()
             if topic is None:
                 await self.repository.seed_topics(STATIC_TOPICS)
                 topic = await self.repository.random_topic()
-            await self.session.commit()
             return topic or STATIC_TOPICS[0]
-        except Exception:
-            await self.session.rollback()
-            raise
+
+    @staticmethod
+    def _kind(value: object) -> ReflectionKind:
+        try:
+            return ReflectionKind(value)
+        except (TypeError, ValueError) as exc:
+            raise InvalidInput("Invalid reflection kind") from exc
 
     @staticmethod
     def _body(value: object) -> str:
@@ -170,5 +162,7 @@ class ReflectionsFacade:
             raise InvalidInput("Topic is required for topic reflections")
         if kind != ReflectionKind.TOPIC and topic is not None:
             raise InvalidInput("Topic is only valid for topic reflections")
-        if mood is not None and (not isinstance(mood, int) or not 1 <= mood <= 5):
+        if mood is not None and (
+            isinstance(mood, bool) or not isinstance(mood, int) or not 1 <= mood <= 5
+        ):
             raise InvalidInput("Mood must be between 1 and 5")

@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.core.db import transaction
 from backend.core.errors import InvalidInput, NotFound
 from backend.core.models import User
 from backend.core.repositories.users import UsersRepository
@@ -32,7 +33,7 @@ class UsersFacade:
         language_code: str | None = None,
         from_bot: bool = True,
     ) -> User:
-        try:
+        async with transaction(self.session):
             if tg_id <= 0:
                 raise InvalidInput("Telegram ID must be positive")
 
@@ -43,36 +44,24 @@ class UsersFacade:
                 language_code=self._normalize_text(language_code, 8),
                 from_bot=from_bot,
             )
-            await self.session.commit()
             return user
-        except Exception:
-            await self.session.rollback()
-            raise
 
     async def get(self, user_id: int) -> User:
-        try:
+        async with transaction(self.session):
             user = await self.repository.get_by_id(user_id)
             if user is None:
                 raise NotFound("User not found")
-            await self.session.commit()
             return user
-        except Exception:
-            await self.session.rollback()
-            raise
 
     async def get_by_telegram_id(self, tg_id: int) -> User:
-        try:
+        async with transaction(self.session):
             user = await self.repository.get_by_tg_id(tg_id)
             if user is None:
                 raise NotFound("User not found")
-            await self.session.commit()
             return user
-        except Exception:
-            await self.session.rollback()
-            raise
 
     async def update_settings(self, user_id: int, changes: UserSettingsUpdate) -> User:
-        try:
+        async with transaction(self.session):
             update_values = {
                 field.name: getattr(changes, field.name)
                 for field in fields(changes)
@@ -92,11 +81,7 @@ class UsersFacade:
 
             if user is None:
                 raise NotFound("User not found")
-            await self.session.commit()
             return user
-        except Exception:
-            await self.session.rollback()
-            raise
 
     async def set_reminder(self, tg_id: int, field: str, enabled: bool) -> User | None:
         if field not in {
@@ -105,19 +90,15 @@ class UsersFacade:
             "evening_reminders_enabled",
         }:
             raise InvalidInput("Unknown reminder")
-        async with self.session.begin():
+        async with transaction(self.session):
             return await self.repository.set_reminder(tg_id, field, enabled)
 
     async def mark_blocked(self, tg_id: int) -> None:
-        try:
+        async with transaction(self.session):
             await self.repository.set_active_by_tg_id(tg_id, is_active=False)
-            await self.session.commit()
-        except Exception:
-            await self.session.rollback()
-            raise
 
     async def mark_unblocked(self, tg_id: int) -> None:
-        async with self.session.begin():
+        async with transaction(self.session):
             await self.repository.set_active_by_tg_id(tg_id, is_active=True)
 
     @staticmethod

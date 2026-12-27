@@ -2,24 +2,23 @@ from datetime import date
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.api.schemas.common import InputModel, PatchModel
 from backend.core.models import HabitPeriod
 
 
-class HabitCreateRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class HabitCreateRequest(InputModel):
     title: str = Field(min_length=1, max_length=100)
-    target: int = Field(ge=1, le=366)
+    target: int = Field(strict=True, ge=1, le=366)
     period: HabitPeriod
     color: str = Field(default="#6C63FF", pattern=r"^#[0-9A-Fa-f]{6}$")
 
 
-class HabitUpdateRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class HabitUpdateRequest(PatchModel):
     title: str | None = Field(default=None, min_length=1, max_length=100)
-    target: int | None = Field(default=None, ge=1, le=366)
+    target: int | None = Field(default=None, strict=True, ge=1, le=366)
     period: HabitPeriod | None = None
     color: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
-    archived: bool | None = None
+    archived: bool | None = Field(default=None, strict=True)
 
 
 class HabitResponse(BaseModel):

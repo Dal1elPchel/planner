@@ -526,6 +526,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
               "minimum": 0,
               "default": 0,
               "title": "Offset"
@@ -619,6 +620,7 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
               "minimum": 1,
               "title": "Task Id"
             }
@@ -665,6 +667,7 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
               "minimum": 1,
               "title": "Task Id"
             }
@@ -721,6 +724,7 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
               "minimum": 1,
               "title": "Task Id"
             }
@@ -801,6 +805,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
               "minimum": 0,
               "default": 0,
               "title": "Offset"
@@ -894,6 +899,7 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
               "minimum": 1,
               "title": "Habit Id"
             }
@@ -950,6 +956,7 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
               "minimum": 1,
               "title": "Habit Id"
             }
@@ -991,6 +998,7 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
               "minimum": 1,
               "title": "Habit Id"
             }
@@ -1047,6 +1055,7 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
               "minimum": 1,
               "title": "Habit Id"
             }
@@ -1133,6 +1142,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
               "minimum": 0,
               "default": 0,
               "title": "Offset"
@@ -1252,6 +1262,7 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
               "minimum": 1,
               "title": "Reflection Id"
             }
@@ -1298,6 +1309,7 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
               "minimum": 1,
               "title": "Reflection Id"
             }
@@ -1354,6 +1366,7 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
               "minimum": 1,
               "title": "Reflection Id"
             }
@@ -1598,67 +1611,33 @@
       "HabitUpdateRequest": {
         "properties": {
           "title": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 100,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
             "title": "Title"
           },
           "target": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 366.0,
-                "minimum": 1.0
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "integer",
+            "maximum": 366.0,
+            "minimum": 1.0,
             "title": "Target"
           },
           "period": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/HabitPeriod"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/HabitPeriod"
           },
           "color": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^#[0-9A-Fa-f]{6}$"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$",
             "title": "Color"
           },
           "archived": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "boolean",
             "title": "Archived"
           }
         },
         "additionalProperties": false,
         "type": "object",
+        "minProperties": 1,
         "title": "HabitUpdateRequest"
       },
       "HabitWithChecks": {
@@ -1827,78 +1806,37 @@
       "MeUpdateRequest": {
         "properties": {
           "timezone": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 64,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
             "title": "Timezone"
           },
           "morning_time": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "time"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "format": "time",
             "title": "Morning Time"
           },
           "evening_time": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "time"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "format": "time",
             "title": "Evening Time"
           },
           "task_reminders_enabled": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "boolean",
             "title": "Task Reminders Enabled"
           },
           "morning_reminders_enabled": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "boolean",
             "title": "Morning Reminders Enabled"
           },
           "evening_reminders_enabled": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "boolean",
             "title": "Evening Reminders Enabled"
           }
         },
         "additionalProperties": false,
         "type": "object",
+        "minProperties": 1,
         "title": "MeUpdateRequest"
       },
       "Member": {
@@ -2206,14 +2144,7 @@
       "ReflectionUpdate": {
         "properties": {
           "kind": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ReflectionKind"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/ReflectionKind"
           },
           "topic": {
             "anyOf": [
@@ -2228,16 +2159,9 @@
             "title": "Topic"
           },
           "body": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 5000,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "maxLength": 5000,
+            "minLength": 1,
             "title": "Body"
           },
           "mood": {
@@ -2254,20 +2178,14 @@
             "title": "Mood"
           },
           "entry_date": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "format": "date",
             "title": "Entry Date"
           }
         },
         "additionalProperties": false,
         "type": "object",
+        "minProperties": 1,
         "title": "ReflectionUpdate"
       },
       "Rights": {
@@ -2511,16 +2429,9 @@
       "TaskUpdateRequest": {
         "properties": {
           "title": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 200,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
             "title": "Title"
           },
           "description": {
@@ -2536,14 +2447,7 @@
             "title": "Description"
           },
           "priority": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TaskPriority"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/TaskPriority"
           },
           "deadline_at": {
             "anyOf": [
@@ -2570,18 +2474,12 @@
             "title": "Deadline End At"
           },
           "status": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TaskStatus"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/TaskStatus"
           }
         },
         "additionalProperties": false,
         "type": "object",
+        "minProperties": 1,
         "title": "TaskUpdateRequest"
       },
       "TelegramAuthRequest": {

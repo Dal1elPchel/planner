@@ -2,24 +2,24 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.api.schemas.common import InputModel, PatchModel
 from backend.core.models import ReflectionKind
 
 
-class ReflectionCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class ReflectionCreate(InputModel):
     kind: ReflectionKind
     topic: str | None = Field(default=None, max_length=200)
     body: str = Field(min_length=1, max_length=5000)
-    mood: int | None = Field(default=None, ge=1, le=5)
+    mood: int | None = Field(default=None, strict=True, ge=1, le=5)
     entry_date: date | None = None
 
 
-class ReflectionUpdate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class ReflectionUpdate(PatchModel):
+    clearable = frozenset(["topic", "mood"])
     kind: ReflectionKind | None = None
     topic: str | None = Field(default=None, max_length=200)
     body: str | None = Field(default=None, min_length=1, max_length=5000)
-    mood: int | None = Field(default=None, ge=1, le=5)
+    mood: int | None = Field(default=None, strict=True, ge=1, le=5)
     entry_date: date | None = None
 
 

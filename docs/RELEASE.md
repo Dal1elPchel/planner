@@ -54,3 +54,16 @@ every two minutes under the logged-in operator. Arguments are the existing local
 and the infrastructure operator Telegram ID. No bot token goes to hosted CI. Three consecutive
 failed probes trigger a single Telegram alert and recovery triggers a second message. The PC must
 be online with a valid local bot token. Update the local operator destination separately on handoff.
+
+## API diagnostics
+
+For a failed request collect the X-Request-ID response header and approximate time. The server
+generates this value. Look it up in docker compose logs api. The http_request event contains
+the route template, response status and elapsed_ms for failures and responses taking at least
+one second. Unexpected errors include a class name only. Never collect bearer tokens, raw
+URLs, initData or user content. Check /health/ready and planner-monitor.service alongside 503s.
+
+For the full local integration suite use PLANNER_LOAD_TEST=1 with pytest. Parallel quota tests
+use separate connections to the isolated test database. Regenerate docs/openapi.json from
+backend.api.export_openapi and run npm run api:types in the web repository after copying it
+to src/shared/api/openapi.json.

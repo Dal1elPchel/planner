@@ -19,6 +19,10 @@ class EventFormatter(logging.Formatter):
             "source": record.name,
             "event": record.getMessage() if record.name.startswith("backend.") else record.funcName,
         }
+        if record.name == "backend.api.middleware":
+            for key in ("request_id", "route", "status", "elapsed_ms", "error_type"):
+                if (value := getattr(record, key, None)) is not None:
+                    data[key] = value
         if record.exc_info and record.exc_info[0]:
             data["exception"] = record.exc_info[0].__name__
         return json.dumps(data, ensure_ascii=False)

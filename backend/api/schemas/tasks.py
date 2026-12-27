@@ -4,13 +4,12 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from backend.api.schemas.common import InputModel, PatchModel
 from backend.core.limits import TASK_DESCRIPTION_MAX, TASK_TITLE_MAX
 from backend.core.models import TaskPriority, TaskStatus
 
 
-class TaskCreateRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
+class TaskCreateRequest(InputModel):
     title: str = Field(min_length=1, max_length=TASK_TITLE_MAX)
     description: str | None = Field(default=None, max_length=TASK_DESCRIPTION_MAX)
     priority: TaskPriority = TaskPriority.LOW
@@ -24,7 +23,7 @@ class TaskCreateRequest(BaseModel):
             raise ValueError("Title must not be blank")
         return value
 
-    @field_validator("deadline_at")
+    @field_validator("deadline_at", "deadline_end_at")
     @classmethod
     def deadline_must_include_timezone(cls, value: datetime | None) -> datetime | None:
         if value is not None and (value.tzinfo is None or value.utcoffset() is None):
@@ -41,8 +40,8 @@ class TaskCreateRequest(BaseModel):
         return self
 
 
-class TaskUpdateRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class TaskUpdateRequest(PatchModel):
+    clearable = frozenset(["description", "deadline_at", "deadline_end_at"])
 
     title: str | None = Field(default=None, min_length=1, max_length=TASK_TITLE_MAX)
     description: str | None = Field(default=None, max_length=TASK_DESCRIPTION_MAX)
@@ -58,7 +57,7 @@ class TaskUpdateRequest(BaseModel):
             raise ValueError("Title must not be blank")
         return value
 
-    @field_validator("deadline_at")
+    @field_validator("deadline_at", "deadline_end_at")
     @classmethod
     def deadline_must_include_timezone(cls, value: datetime | None) -> datetime | None:
         if value is not None and (value.tzinfo is None or value.utcoffset() is None):

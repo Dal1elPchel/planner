@@ -15,7 +15,7 @@ from backend.core.limits import PAGE_SIZE_DEFAULT, PAGE_SIZE_MAX
 from backend.core.models import TaskStatus
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
-TaskId = Annotated[int, Path(ge=1)]
+TaskId = Annotated[int, Path(ge=1, le=2**31 - 1)]
 
 
 @router.get("", response_model=TaskListResponse)
@@ -26,7 +26,7 @@ async def list_tasks(
     deadline_from: datetime | None = None,
     deadline_to: datetime | None = None,
     limit: Annotated[int, Query(ge=1, le=PAGE_SIZE_MAX)] = PAGE_SIZE_DEFAULT,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: Annotated[int, Query(ge=0, le=2**31 - 1)] = 0,
 ) -> TaskListResponse:
     items, total = await TasksFacade(session).list(
         user_id,

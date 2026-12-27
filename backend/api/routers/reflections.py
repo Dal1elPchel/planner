@@ -15,7 +15,7 @@ from backend.core.limits import PAGE_SIZE_DEFAULT, PAGE_SIZE_MAX
 from backend.core.models import ReflectionKind
 
 router = APIRouter(prefix="/reflections", tags=["reflections"])
-ReflectionId = Annotated[int, Path(ge=1)]
+ReflectionId = Annotated[int, Path(ge=1, le=2**31 - 1)]
 
 
 @router.get("", response_model=ReflectionListResponse)
@@ -24,7 +24,7 @@ async def list_reflections(
     session: SessionDep,
     kind: ReflectionKind | None = None,
     limit: Annotated[int, Query(ge=1, le=PAGE_SIZE_MAX)] = PAGE_SIZE_DEFAULT,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: Annotated[int, Query(ge=0, le=2**31 - 1)] = 0,
 ) -> ReflectionListResponse:
     items, total = await ReflectionsFacade(session).list(
         user_id, kind=kind, limit=limit, offset=offset
