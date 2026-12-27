@@ -1,9 +1,12 @@
 import asyncio
-import logging
+from datetime import UTC, datetime
+from pathlib import Path
+from tempfile import gettempdir
 
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums.parse_mode import ParseMode
+from apscheduler.events import EVENT_JOB_EXECUTED, JobExecutionEvent
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 
@@ -15,12 +18,16 @@ from backend.bot.scheduler.broadcasts import dispatch_broadcasts
 from backend.bot.scheduler.jobs import cleanup_notification_log, dispatch_notifications
 from backend.core.config import get_settings
 from backend.core.limits import NOTIFICATION_TICK_SECONDS
+from backend.core.observability import configure_logging
+
+
+def record_tick(event: JobExecutionEvent) -> None:
+    if event.job_id == "notification_tick":
+        Path(gettempdir(), "planner-tick").touch()
 
 
 async def main() -> None:
-    logging.basicConfig(
-        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", level=logging.INFO
-    )
+    configure_logging("bot", get_settings().log_level)
     dp = Dispatcher()
     error_middleware = ErrorMiddleware()
     throttling_middleware = ThrottlingMiddleware()
@@ -36,6 +43,7 @@ async def main() -> None:
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     ) as bot:
         scheduler = AsyncIOScheduler(timezone="UTC")
+        scheduler.add_listener(record_tick, EVENT_JOB_EXECUTED)
         scheduler.add_job(
             dispatch_broadcasts,
             IntervalTrigger(seconds=5),
@@ -49,6 +57,7 @@ async def main() -> None:
             IntervalTrigger(seconds=NOTIFICATION_TICK_SECONDS),
             args=[bot],
             id="notification_tick",
+            next_run_time=datetime.now(UTC),
             max_instances=1,
             coalesce=True,
         )

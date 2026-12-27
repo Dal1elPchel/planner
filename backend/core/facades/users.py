@@ -98,6 +98,16 @@ class UsersFacade:
             await self.session.rollback()
             raise
 
+    async def set_reminder(self, tg_id: int, field: str, enabled: bool) -> User | None:
+        if field not in {
+            "task_reminders_enabled",
+            "morning_reminders_enabled",
+            "evening_reminders_enabled",
+        }:
+            raise InvalidInput("Unknown reminder")
+        async with self.session.begin():
+            return await self.repository.set_reminder(tg_id, field, enabled)
+
     async def mark_blocked(self, tg_id: int) -> None:
         try:
             await self.repository.set_active_by_tg_id(tg_id, is_active=False)

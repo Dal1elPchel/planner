@@ -14,3 +14,17 @@ For local startup start PostgreSQL and Redis first, run alembic -c backend/alemb
 2. On build, restore or rehearsal failure leave production untouched. The rehearsal compares full rows for users, tasks, habits, habit_checks and reflections. A planned transformation requires a separately reviewed validation plan.
 3. Only approve backward-compatible expansions. Keep old columns until old containers are retired. A migration failure leaves the old containers running. Inspect the actual revision before retrying. Failed service activation restores the prior image and Compose configuration only. No automatic downgrade or database overwrite.
 4. For an incompatible schema, stop writers, back up current state, restore into an isolated database, reconcile post-backup writes and verify before any switchover. Prefer a forward fix. Never restore over production. Verify API health, bot polling, owner and data before restarting the timer.
+
+## Runtime monitoring
+
+Install the reviewed deploy/planner-monitor.sh as /usr/local/sbin/planner-monitor and the matching
+.service and .timer files under /etc/systemd/system. Set PLANNER_API_HOST in /etc/planner/monitor.env
+to the public API hostname. Enable planner-monitor.timer. Inspect journalctl -u planner-monitor.service
+for per-minute checks and docker compose logs api bot for JSON events. The watchdog checks local and
+public health, PostgreSQL, Redis, a successful scheduler tick in the last four minutes, disk below
+90 percent and a nonempty backup within 26 hours. It records failures locally and never resets data.
+
+Broadcast progress commits together with the delivery result. A cancelled transaction keeps the
+recipient eligible. A crash after Telegram accepts a message but before commit can cause a repeat.
+A timeout with an ambiguous outcome is counted as a failure, without an automatic resend. Explicit
+Telegram flood limits pause both jobs. Scheduled reminders have a ten-minute catch-up window.

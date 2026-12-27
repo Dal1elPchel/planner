@@ -27,17 +27,17 @@ def reminders_keyboard(user: User, url: str | None = None) -> InlineKeyboardMark
             [
                 InlineKeyboardButton(
                     text=f"{'🔔' if user.task_reminders_enabled else '🔕'} Дедлайны за день",
-                    callback_data="reminders:tasks",
+                    callback_data=f"reminders:tasks:{int(not user.task_reminders_enabled)}",
                 )
             ],
             [
                 InlineKeyboardButton(
                     text=f"{'🔔' if user.morning_reminders_enabled else '🔕'} Утренние",
-                    callback_data="reminders:morning",
+                    callback_data=f"reminders:morning:{int(not user.morning_reminders_enabled)}",
                 ),
                 InlineKeyboardButton(
                     text=f"{'🔔' if user.evening_reminders_enabled else '🔕'} Вечерние",
-                    callback_data="reminders:evening",
+                    callback_data=f"reminders:evening:{int(not user.evening_reminders_enabled)}",
                 ),
             ],
         ]

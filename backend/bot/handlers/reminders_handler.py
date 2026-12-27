@@ -3,7 +3,7 @@ from aiogram import F, Router, types
 from backend.bot.keyboards import reminders_keyboard
 from backend.core.config import get_settings
 from backend.core.db import session_scope
-from backend.core.facades.users import UserSettingsUpdate, UsersFacade
+from backend.core.facades.users import UsersFacade
 
 router = Router(name="reminders")
 
@@ -20,22 +20,22 @@ async def toggle_reminder(callback: types.CallbackQuery) -> None:
         await callback.answer("Не удалось открыть настройки.", show_alert=True)
         return
 
-    key = callback.data.removeprefix("reminders:") if callback.data else ""
+    key, _, value = (callback.data or "").removeprefix("reminders:").partition(":")
     setting = SETTINGS_FIELDS.get(key)
     if setting is None:
         await callback.answer("Неизвестная настройка.", show_alert=True)
         return
 
     attribute, label = setting
+    if value not in ("0", "1"):
+        await callback.answer("Откройте свежие настройки через /reminders", show_alert=True)
+        return
+    enabled = value == "1"
     async with session_scope() as session:
-        facade = UsersFacade(session)
-        user = await facade.get_by_telegram_id(callback.from_user.id)
-        enabled = not getattr(user, attribute)
-        user = await facade.update_settings(
-            user.id,
-            UserSettingsUpdate(**{attribute: enabled}),
-        )
-
+        user = await UsersFacade(session).set_reminder(callback.from_user.id, attribute, enabled)
+    if user is None:
+        await callback.answer("Уже сохранено. Настройки доступны в /reminders.")
+        return
     settings = get_settings()
     await callback.message.edit_reply_markup(
         reply_markup=reminders_keyboard(user, settings.webapp_url)

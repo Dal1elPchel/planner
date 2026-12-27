@@ -64,6 +64,16 @@ class UsersRepository:
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
 
+    async def set_reminder(self, tg_id: int, field: str, enabled: bool) -> User | None:
+        stmt = (
+            update(User)
+            .where(User.tg_id == tg_id, getattr(User, field) != enabled)
+            .values(**{field: enabled}, updated_at=func.now())
+            .returning(User)
+            .execution_options(populate_existing=True)
+        )
+        return await self.session.scalar(stmt)
+
     async def set_active_by_tg_id(self, tg_id: int, is_active: bool) -> bool:
         statement = (
             update(User)

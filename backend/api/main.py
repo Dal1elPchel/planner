@@ -30,6 +30,7 @@ from backend.core.errors import (
     RateLimited,
 )
 from backend.core.facades.admin import AdminFacade
+from backend.core.observability import configure_logging
 
 
 def resolve_cors_origins(configured: list[str], webapp_url: str | None) -> list[str]:
@@ -55,6 +56,7 @@ DOMAIN_ERROR_STATUS = {
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    configure_logging("api", settings.log_level)
     async with Redis.from_url(
         settings.redis_url, socket_timeout=2, socket_connect_timeout=2
     ) as redis:
@@ -128,8 +130,9 @@ async def handle_validation_error(_: Request, __: RequestValidationError) -> JSO
 
 
 @app.exception_handler(Exception)
-async def handle_unexpected_error(_: Request, error: Exception) -> JSONResponse:
-    logger.error("Unhandled API exception (%s)", type(error).__name__)
+async def handle_unexpected_error(request: Request, error: Exception) -> JSONResponse:
+    route = getattr(request.scope.get("route"), "path", "unknown")
+    logger.error("Unhandled API exception route=%s (%s)", route, type(error).__name__)
     return JSONResponse(
         status_code=500,
         content={"code": "internal_error", "message": "Internal server error"},

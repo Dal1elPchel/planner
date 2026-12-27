@@ -1,3 +1,6 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -7,6 +10,14 @@ from backend.core.models import Admin, Broadcast
 from backend.core.models import AdminPermission as Permission
 from backend.core.repositories.admin import AdminRepository
 from backend.core.repositories.users import UsersRepository
+
+
+@dataclass
+class Delivery:
+    tg_id: int
+    body: str
+    success: bool | None = None
+    blocked: bool = False
 
 
 class AdminFacade:
@@ -160,19 +171,27 @@ class AdminFacade:
             self.db.add(job)
             return job
 
-    async def claim(self) -> tuple[int, int, str] | None:
+    @asynccontextmanager
+    async def delivery(self) -> AsyncIterator[Delivery | None]:
+        """Hold one broadcast row until the bounded send completes. Roll back on interruption."""
         async with self.db.begin():
-            job = await self.repo.pending()
-            if not job:
-                return None
+            job = await self.repo.pending(skip_locked=True)
+            if job is None:
+                yield None
+                return
             user = await self.repo.recipient(job)
-            if not user:
+            if user is None:
                 job.finished = True
-                return None
-            # Reserve before contacting Telegram so restarts cannot repeat a delivery.
+                yield None
+                return
+            attempt = Delivery(user.tg_id, job.body)
+            yield attempt
+            if attempt.success is None:
+                return
+            if attempt.blocked:
+                await self.users.set_active_by_tg_id(user.tg_id, False)
             job.cursor = user.id
-            return job.id, user.tg_id, job.body
-
-    async def record(self, job_id: int, success: bool) -> None:
-        async with self.db.begin():
-            await self.repo.record(job_id, success)
+            if attempt.success:
+                job.sent += 1
+            else:
+                job.failed += 1
