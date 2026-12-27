@@ -15,13 +15,16 @@ from backend.bot.middlewares.errors import ErrorMiddleware
 from backend.bot.middlewares.maintenance import MaintenanceMiddleware
 from backend.bot.middlewares.throttling import ThrottlingMiddleware
 from backend.bot.scheduler.broadcasts import dispatch_broadcasts
+from backend.bot.scheduler.deadlines import dispatch_deadlines
 from backend.bot.scheduler.jobs import cleanup_notification_log, dispatch_notifications
 from backend.core.config import get_settings
-from backend.core.limits import NOTIFICATION_TICK_SECONDS
+from backend.core.limits import DEADLINE_TICK_SECONDS, NOTIFICATION_TICK_SECONDS
 from backend.core.observability import configure_logging
 
 
 def record_tick(event: JobExecutionEvent) -> None:
+    if event.job_id == "deadline_tick":
+        Path(gettempdir(), "planner-deadlines").touch()
     if event.job_id == "notification_tick":
         Path(gettempdir(), "planner-tick").touch()
 
@@ -49,6 +52,15 @@ async def main() -> None:
             IntervalTrigger(seconds=5),
             args=[bot],
             id="broadcasts",
+            max_instances=1,
+            coalesce=True,
+        )
+        scheduler.add_job(
+            dispatch_deadlines,
+            IntervalTrigger(seconds=DEADLINE_TICK_SECONDS),
+            args=[bot],
+            id="deadline_tick",
+            next_run_time=datetime.now(UTC),
             max_instances=1,
             coalesce=True,
         )

@@ -411,3 +411,20 @@ class NotificationLog(Base):
     __table_args__ = (
         UniqueConstraint("user_id", "kind", "for_date", name="uq_notification_log_user_kind_date"),
     )
+
+
+class TaskReminder(Base):
+    """One durable reservation per task and scheduled instant, independent of daily logs."""
+
+    __tablename__ = "task_reminders"
+    task_id: Mapped[int] = mapped_column(
+        ForeignKey("tasks.id", ondelete="CASCADE"), primary_key=True
+    )
+    deadline_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
+    reserved_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    outcome: Mapped[str] = mapped_column(String(10), server_default="pending")
+    __table_args__ = (
+        CheckConstraint("outcome IN ('pending','sent','failed','blocked')", name="valid_outcome"),
+    )

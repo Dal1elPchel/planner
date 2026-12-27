@@ -26,7 +26,7 @@ def reminders_keyboard(user: User, url: str | None = None) -> InlineKeyboardMark
         [
             [
                 InlineKeyboardButton(
-                    text=f"{'🔔' if user.task_reminders_enabled else '🔕'} Дедлайны за день",
+                    text=f"{'🔔' if user.task_reminders_enabled else '🔕'} В момент дедлайна",
                     callback_data=f"reminders:tasks:{int(not user.task_reminders_enabled)}",
                 )
             ],

@@ -162,7 +162,6 @@ async def test_scheduler_repeated_tick_sends_once_and_skips_empty_deadlines(
     bot = AsyncMock()
     for _ in range(2):
         await jobs.notify(bot, user, Kind.MORNING, day)
-        await jobs.notify(bot, user, Kind.DEADLINE, day)
     bot.send_message.assert_awaited_once()
     assert "<important>" in bot.send_message.await_args.args[1]
     assert bot.send_message.await_args.kwargs["parse_mode"] is None

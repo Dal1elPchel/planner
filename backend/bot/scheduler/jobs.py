@@ -1,5 +1,5 @@
 import logging
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from aiogram import Bot
@@ -11,7 +11,6 @@ from backend.core.db import session_scope
 from backend.core.facades.admin import AdminFacade
 from backend.core.facades.notifications import NotificationsFacade
 from backend.core.facades.users import UsersFacade
-from backend.core.limits import DEADLINE_REMINDER_HOUR
 from backend.core.models import NotificationKind as Kind
 from backend.core.models import NotificationStatus, User
 
@@ -20,7 +19,6 @@ WINDOW = timedelta(minutes=10)
 MESSAGES = {
     Kind.MORNING: "Доброе утро! Пора спланировать день. Откройте задачи в планировщике.",
     Kind.EVENING: "Время подвести итоги дня и записать мысли.",
-    Kind.DEADLINE: "Напоминание о задачах на завтра.",
 }
 
 
@@ -31,7 +29,6 @@ def due_actions(user: User, now: datetime) -> list[tuple[Kind, date]]:
     for kind, enabled, clock in (
         (Kind.MORNING, user.morning_reminders_enabled, user.morning_time),
         (Kind.EVENING, user.evening_reminders_enabled, user.evening_time),
-        (Kind.DEADLINE, user.task_reminders_enabled, time(DEADLINE_REMINDER_HOUR)),
     ):
         if not enabled:
             continue
@@ -46,11 +43,8 @@ async def notify(bot: Bot, user: User, kind: Kind, day: date) -> None:
     async with session_scope() as session:
         facade = NotificationsFacade(session)
         message = MESSAGES[kind]
-        if kind in (Kind.MORNING, Kind.DEADLINE):
-            target = day if kind == Kind.MORNING else day + timedelta(days=1)
-            tasks = await facade.tasks_due_local_day(user, target)
-            if not tasks and kind == Kind.DEADLINE:
-                return
+        if kind == Kind.MORNING:
+            tasks = await facade.tasks_due_local_day(user, day)
             if tasks:
                 message += "\n\n" + "\n".join(f"• {task.title}" for task in tasks[:10])
         url = get_settings().webapp_url
