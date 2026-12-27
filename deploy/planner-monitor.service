@@ -1,0 +1,13 @@
+[Unit]
+Description=Check Planner services, scheduler and backups
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/planner/monitor.env
+ExecStart=/usr/local/sbin/planner-monitor
+TimeoutStartSec=50
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
