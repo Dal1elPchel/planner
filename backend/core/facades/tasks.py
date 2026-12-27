@@ -13,6 +13,7 @@ from backend.core.limits import (
 )
 from backend.core.models import Task, TaskPriority, TaskStatus
 from backend.core.repositories.tasks import TasksRepository
+from backend.core.repositories.users import UsersRepository
 
 UPDATE_FIELDS = {
     "title",
@@ -28,6 +29,7 @@ class TasksFacade:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
         self.repository = TasksRepository(session)
+        self.users = UsersRepository(session)
 
     async def list(
         self,
@@ -80,7 +82,7 @@ class TasksFacade:
             deadline_end_at = self._as_utc(deadline_end_at)
             self._validate_deadline_window(deadline_at, deadline_end_at)
 
-            if not await self.repository.lock_user(user_id):
+            if await self.users.get_by_id(user_id, for_update=True) is None:
                 raise NotFound("User not found")
             if await self.repository.count_active(user_id) >= MAX_ACTIVE_TASKS:
                 raise QuotaExceeded("Active task limit reached")
@@ -109,7 +111,7 @@ class TasksFacade:
             if unknown_fields:
                 raise InvalidInput("Unknown task field")
 
-            if not await self.repository.lock_user(user_id):
+            if await self.users.get_by_id(user_id, for_update=True) is None:
                 raise NotFound("User not found")
             task = await self.repository.get_for_user(user_id, task_id, for_update=True)
             if task is None:
@@ -211,7 +213,10 @@ class TasksFacade:
             return None
         if not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None:
             raise InvalidInput("Deadline must include a timezone")
-        return value.astimezone(UTC)
+        try:
+            return value.astimezone(UTC)
+        except OverflowError as exc:
+            raise InvalidInput("Deadline is out of range") from exc
 
     @staticmethod
     def _validate_deadline_range(

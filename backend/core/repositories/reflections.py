@@ -2,18 +2,12 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.core.models import Reflection, ReflectionKind, ReflectionTopic, TopicSource, User
+from backend.core.models import Reflection, ReflectionKind, ReflectionTopic, TopicSource
 
 
 class ReflectionsRepository:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
-
-    async def lock_user(self, user_id: int) -> bool:
-        return (
-            await self.session.scalar(select(User.id).where(User.id == user_id).with_for_update())
-            is not None
-        )
 
     async def count_for_user(self, user_id: int) -> int:
         return int(

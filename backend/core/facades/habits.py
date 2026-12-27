@@ -38,11 +38,7 @@ class HabitsFacade:
             user = await self.users.get_by_id(user_id)
             if user is None:
                 raise NotFound("User not found")
-            local_today = date.today() if on is None else on
-            if on is None:
-                from datetime import datetime
-
-                local_today = datetime.now(ZoneInfo(user.timezone)).date()
+            local_today = on or datetime.now(ZoneInfo(user.timezone)).date()
             habits = await self.repository.list_for_user(
                 user_id, include_archived=include_archived, limit=limit, offset=offset
             )
@@ -79,10 +75,10 @@ class HabitsFacade:
     ) -> Habit:
         async with transaction(self.session):
             title = self._title(title)
-            period = HabitPeriod(period)
+            period = self._period(period)
             self._validate_target(target, period)
             color = self._color(color)
-            if not await self.repository.lock_user(user_id):
+            if await self.users.get_by_id(user_id, for_update=True) is None:
                 raise NotFound("User not found")
             if await self.repository.count_active(user_id) >= MAX_ACTIVE_HABITS:
                 raise QuotaExceeded("Active habit limit reached")
@@ -96,15 +92,17 @@ class HabitsFacade:
             allowed = {"title", "target", "period", "color", "archived"}
             if not changes or changes.keys() - allowed:
                 raise InvalidInput("Invalid habit fields")
-            if not await self.repository.lock_user(user_id):
+            if await self.users.get_by_id(user_id, for_update=True) is None:
                 raise NotFound("User not found")
             item = await self.repository.get_for_user(user_id, habit_id, for_update=True)
             if item is None:
                 raise NotFound("Habit not found")
             values = dict(changes)
+            if "archived" in values and not isinstance(values["archived"], bool):
+                raise InvalidInput("Invalid archive flag")
             if "title" in values:
                 values["title"] = self._title(values["title"])
-            period = HabitPeriod(values.get("period", item.period))
+            period = self._period(values.get("period", item.period))
             target = values.get("target", item.target)
             self._validate_target(target, period)
             if "period" in values:
@@ -143,10 +141,17 @@ class HabitsFacade:
                 await self.repository.remove_check(habit_id, checked_on)
 
     @staticmethod
+    def _period(value: object) -> HabitPeriod:
+        try:
+            return HabitPeriod(value)
+        except (TypeError, ValueError) as exc:
+            raise InvalidInput("Invalid habit period") from exc
+
+    @staticmethod
     def _window(period: HabitPeriod, on: date) -> tuple[date, date]:
         if period == HabitPeriod.WEEK:
             start = on - timedelta(days=on.weekday())
-            return start, start + timedelta(days=6)
+            return start, start + timedelta(days=min(6, (date.max - start).days))
         if period == HabitPeriod.MONTH:
             return on.replace(day=1), on.replace(day=monthrange(on.year, on.month)[1])
         return date(on.year, 1, 1), date(on.year, 12, 31)
@@ -171,5 +176,5 @@ class HabitsFacade:
     @staticmethod
     def _validate_target(target: object, period: HabitPeriod) -> None:
         maximum = {HabitPeriod.WEEK: 7, HabitPeriod.MONTH: 31, HabitPeriod.YEAR: 366}[period]
-        if not isinstance(target, int) or not 1 <= target <= maximum:
+        if isinstance(target, bool) or not isinstance(target, int) or not 1 <= target <= maximum:
             raise InvalidInput("Target is outside period limits")

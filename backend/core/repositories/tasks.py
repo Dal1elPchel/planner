@@ -3,18 +3,12 @@ from datetime import datetime
 from sqlalchemy import case, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.core.models import Task, TaskPriority, TaskStatus, User
+from backend.core.models import Task, TaskPriority, TaskStatus
 
 
 class TasksRepository:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
-
-    async def lock_user(self, user_id: int) -> bool:
-        result = await self.session.execute(
-            select(User.id).where(User.id == user_id).with_for_update()
-        )
-        return result.scalar_one_or_none() is not None
 
     async def count_active(self, user_id: int) -> int:
         result = await self.session.execute(
